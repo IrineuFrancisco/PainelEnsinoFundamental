@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import Header from './components/Header';
 import ModalSenhaAdmin from './components/ModalSenhaAdmin';
 import AdminAvisos from './components/AdminAvisos';
+import CardapioEscolar from './components/CardapioEscolar';
+import PortalProfessores from './components/PortalProfessores';
 
 import { syncTimeWithServer, getSyncedDate, formatDateExtenso, formatTimeBR, getDiaSemanaChave } from './utils/timeSync';
 import { loadPanelData, playChimeWithFadeIn, playAlertAudio, stopAlertAudio } from './utils/mediaHelpers';
-import { fetchCardapioSupabase, fetchAvisosSupabase } from './utils/supabaseClient';
-import { Volume2, Settings, X, Bell, RefreshCw, BookOpen } from 'lucide-react';
+import { fetchCardapioSupabase, fetchAvisosSupabase, fetchLembretesSalaSupabase } from './utils/supabaseClient';
+import { Volume2, Settings, X, Bell, RefreshCw, BookOpen, NotebookPen } from 'lucide-react';
 
 import './App.css';
 
@@ -108,10 +110,24 @@ export function getAlertDetails(keyOrTitle, customLabel = null, displayTime = nu
   };
 }
 
+function checkIsPortalProfessoresUrl() {
+  if (typeof window === 'undefined') return false;
+  const hash = (window.location.hash || '').toLowerCase();
+  const params = new URLSearchParams(window.location.search || '');
+  return (
+    hash === '#professores' ||
+    hash === '#/professores' ||
+    params.get('modo') === 'professores' ||
+    params.has('professores')
+  );
+}
+
 export default function App() {
   const [syncedDate, setSyncedDate] = useState(getSyncedDate());
   const [isSynced, setIsSynced] = useState(false);
   const [panelData, setPanelData] = useState(null);
+  const [lembretesSala, setLembretesSala] = useState([]);
+  const [isPortalProfessoresOpen, setIsPortalProfessoresOpen] = useState(checkIsPortalProfessoresUrl);
   const [selectedGradeGroup, setSelectedGradeGroup] = useState('1_2_ano');
 
   // Modals, Alerts & Avisos Carousel
@@ -164,9 +180,60 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
-  // Rotação dos avisos ativos a cada 12 segundos no card Lembrete
+  // Escuta mudanças no hash (#professores) para abrir/fechar o Ambiente dos Professores
   useEffect(() => {
-    const activeList = (panelData?.avisos || []).filter((a) => a.ativo !== false);
+    const handleHashChange = () => {
+      setIsPortalProfessoresOpen(checkIsPortalProfessoresUrl());
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const abrirPortalProfessores = () => {
+    setIsAlertMenuOpen(false);
+    setIsPortalProfessoresOpen(true);
+    if (window.location.hash !== '#professores') {
+      window.location.hash = '#professores';
+    }
+  };
+
+  const fecharPortalProfessores = async () => {
+    setIsPortalProfessoresOpen(false);
+    if (window.location.hash === '#professores' || window.location.hash === '#/professores') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    const res = await fetchLembretesSalaSupabase({ onlyActive: true });
+    if (res.success) {
+      setLembretesSala(res.data);
+    }
+  };
+
+  // Busca inicial e polling periódico (a cada 15s) dos lembretes da sala no Supabase
+  useEffect(() => {
+    let isMounted = true;
+
+    async function syncLembretesSala() {
+      const res = await fetchLembretesSalaSupabase({ onlyActive: true });
+      if (isMounted && res.success) {
+        setLembretesSala(res.data);
+      }
+    }
+
+    syncLembretesSala();
+    const interval = setInterval(syncLembretesSala, 15000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
+
+  // Rotação dos avisos/lembretes ativos a cada 12 segundos no card Lembrete
+  useEffect(() => {
+    const activeList =
+      lembretesSala.length > 0
+        ? lembretesSala
+        : (panelData?.avisos || []).filter((a) => a.ativo !== false);
     if (activeList.length <= 1) return;
 
     const interval = setInterval(() => {
@@ -174,7 +241,7 @@ export default function App() {
     }, 12000);
 
     return () => clearInterval(interval);
-  }, [panelData?.avisos]);
+  }, [lembretesSala, panelData?.avisos]);
 
   // Alternância automática de exibição a cada 30 minutos (Painel Inicial <-> Treino de Leitura)
   useEffect(() => {
@@ -350,6 +417,15 @@ export default function App() {
     }
   }, [currentAlert]);
 
+  if (isPortalProfessoresOpen) {
+    return (
+      <PortalProfessores
+        onBackToPanel={fecharPortalProfessores}
+        onLembretesUpdated={setLembretesSala}
+      />
+    );
+  }
+
   if (!panelData) {
     return (
       <div className="tv-frame-container">
@@ -362,8 +438,10 @@ export default function App() {
   }
 
   const diaChave = getDiaSemanaChave(syncedDate);
-  const cardapioHoje = panelData.cardapio?.[diaChave] || panelData.cardapio?.['segunda'] || {};
-  const activeAvisos = (panelData.avisos || []).filter((a) => a.ativo !== false);
+  const activeAvisos =
+    lembretesSala.length > 0
+      ? lembretesSala
+      : (panelData.avisos || []).filter((a) => a.ativo !== false);
   const currentAviso = activeAvisos.length > 0 ? activeAvisos[avisoIndex % activeAvisos.length] : null;
 
   // Determina automaticamente o período (Manhã até 11:59 / Tarde a partir das 12:00)
@@ -404,6 +482,13 @@ export default function App() {
             </div>
 
             <div className="header-actions">
+              <button
+                className="action-btn-circle"
+                title="Ambiente dos Professores — Inserir Lembretes da Sala"
+                onClick={abrirPortalProfessores}
+              >
+                <NotebookPen size={20} />
+              </button>
               <button
                 className="action-btn-circle"
                 title={currentView === 'principal' ? 'Mudar para Treino de Leitura (Alternância de 30min)' : 'Voltar para Painel Principal'}
@@ -526,49 +611,7 @@ export default function App() {
           {/* Column 2: CARDÁPIO: */}
           <section className="column-section">
             <h2 className="section-title">CARDÁPIO:</h2>
-            <div className="cardapio-card-large">
-              {/* Café da Manhã */}
-              <div className="cardapio-section">
-                <h3 className="cardapio-sub-title">CAFÉ DA MANHÃ:</h3>
-                <ul className="cardapio-bullet-list">
-                  <li>• {cardapioHoje.cafe_manha?.suco || 'SUCO DE MORANGO'}</li>
-                  <li>• {cardapioHoje.cafe_manha?.prato || 'PÃO DE BATATA'}</li>
-                  <li>• {cardapioHoje.cafe_manha?.fruta || 'MAMÃO'}</li>
-                </ul>
-              </div>
-
-              {/* Almoço */}
-              <div className="cardapio-section">
-                <h3 className="cardapio-sub-title">ALMOÇO:</h3>
-                <ul className="cardapio-bullet-list">
-                  {cardapioHoje.almoco?.prato ? (
-                    <>
-                      <li>• {cardapioHoje.almoco.prato}</li>
-                      {cardapioHoje.almoco.salada && <li>• {cardapioHoje.almoco.salada}</li>}
-                      {cardapioHoje.almoco.sobremesa && <li>• {cardapioHoje.almoco.sobremesa}</li>}
-                    </>
-                  ) : (
-                    <>
-                      <li>• ARROZ</li>
-                      <li>• FEIJÃO</li>
-                      <li>• BIFE A MILANESA</li>
-                      <li>• SALADA</li>
-                      <li>• PUDIM</li>
-                    </>
-                  )}
-                </ul>
-              </div>
-
-              {/* Café da Tarde */}
-              <div className="cardapio-section">
-                <h3 className="cardapio-sub-title">CAFÉ DA TARDE:</h3>
-                <ul className="cardapio-bullet-list">
-                  <li>• {cardapioHoje.cafe_tarde?.prato || 'POLVILHO'}</li>
-                  <li>• LEITE COM CAFÉ</li>
-                  <li>• {cardapioHoje.cafe_tarde?.fruta || 'MELANCIA'}</li>
-                </ul>
-              </div>
-            </div>
+            <CardapioEscolar syncedDate={syncedDate} />
           </section>
 
           {/* Column 3: LEMBRETE: & Mascote */}
@@ -584,12 +627,17 @@ export default function App() {
               <div className="lembrete-text">
                 {currentAviso ? (
                   <>
-                    <div style={{ fontSize: '0.82rem', color: currentAviso.cor || '#0284C7', marginBottom: '6px', fontWeight: 900 }}>
+                    <div style={{ fontSize: '0.88rem', color: currentAviso.cor || '#0284C7', marginBottom: '6px', fontWeight: 900 }}>
                       {currentAviso.titulo}
                     </div>
-                    <div style={{ fontSize: '1.02rem', lineHeight: 1.35 }}>
+                    <div style={{ fontSize: '1.05rem', lineHeight: 1.35 }}>
                       {currentAviso.mensagem}
                     </div>
+                    {(currentAviso.sala || currentAviso.professor) && (
+                      <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: '8px', fontWeight: 800 }}>
+                        {[currentAviso.sala, currentAviso.professor].filter(Boolean).join(' • ')}
+                      </div>
+                    )}
                   </>
                 ) : (
                   panelData?.lembreteMaterial?.[diaChave]

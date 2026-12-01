@@ -1,0 +1,893 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  ArrowLeft,
+  Plus,
+  Save,
+  Trash2,
+  Edit3,
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  NotebookPen,
+  Eye,
+  EyeOff,
+  X,
+  Lock,
+  KeyRound,
+  LogOut,
+  User
+} from 'lucide-react';
+import {
+  fetchLembretesSalaSupabase,
+  createLembreteSalaSupabase,
+  updateLembreteSalaSupabase,
+  deleteLembreteSalaSupabase,
+  loginProfessorSupabase,
+  alterarSenhaProfessorSupabase
+} from '../utils/supabaseClient';
+import './PortalProfessores.css';
+
+const SESSION_STORAGE_KEY = 'sesi_portal_professor_session_v1';
+
+const CORES_PRESET = [
+  { nome: 'Azul', hex: '#0284C7' },
+  { nome: 'Verde', hex: '#10B981' },
+  { nome: 'Roxo', hex: '#7C3AED' },
+  { nome: 'Laranja', hex: '#F59E0B' },
+  { nome: 'Rosa', hex: '#EC4899' },
+  { nome: 'Vermelho SESI', hex: '#E30613' }
+];
+
+function loadSavedSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.login) return parsed;
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function saveSession(user) {
+  try {
+    if (user) {
+      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
+    } else {
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export default function PortalProfessores({ onBackToPanel, onLembretesUpdated }) {
+  // Estados de autenticação e troca de senha
+  const [authUser, setAuthUser] = useState(loadSavedSession);
+  const [loginInput, setLoginInput] = useState('');
+  const [senhaInput, setSenhaInput] = useState('');
+  const [showSenhaLogin, setShowSenhaLogin] = useState(false);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
+
+  // Estados de troca de senha
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [nomeExibicao, setNomeExibicao] = useState('');
+  const [novaSenha, setNovaSenha] = useState('');
+  const [confirmarSenha, setConfirmarSenha] = useState('');
+  const [showNovaSenha, setShowNovaSenha] = useState(false);
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+
+  // Estados dos lembretes
+  const [lembretes, setLembretes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [feedback, setFeedback] = useState(null);
+  const [form, setForm] = useState(() => ({
+    titulo: '',
+    mensagem: '',
+    professor: loadSavedSession()?.nome || '',
+    sala: '',
+    cor: '#0284C7',
+    ativo: true
+  }));
+
+  const isAuthenticatedAndReady = Boolean(authUser && !authUser.precisaTrocarSenha);
+
+  const carregarLembretes = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    const res = await fetchLembretesSalaSupabase({ onlyActive: false });
+    if (res.success) {
+      setLembretes(res.data);
+      if (onLembretesUpdated) {
+        onLembretesUpdated(res.data.filter((item) => item.ativo !== false));
+      }
+    } else {
+      const missingTable =
+        String(res.error || '').includes('does not exist') ||
+        String(res.error || '').includes('Could not find the table') ||
+        String(res.error || '').includes('lembretes_sala');
+      setFeedback({
+        type: 'error',
+        text: missingTable
+          ? 'A tabela "lembretes_sala" ainda não foi criada no Supabase. Execute o script supabase_lembretes_schema.sql no SQL Editor do Supabase.'
+          : `Erro ao carregar lembretes: ${res.error}`
+      });
+    }
+    setLoading(false);
+  }, [onLembretesUpdated]);
+
+  useEffect(() => {
+    if (!isAuthenticatedAndReady) return;
+    let active = true;
+    fetchLembretesSalaSupabase({ onlyActive: false }).then((res) => {
+      if (!active) return;
+      if (res.success) {
+        setLembretes(res.data);
+        if (onLembretesUpdated) {
+          onLembretesUpdated(res.data.filter((item) => item.ativo !== false));
+        }
+      } else {
+        const missingTable =
+          String(res.error || '').includes('does not exist') ||
+          String(res.error || '').includes('Could not find the table') ||
+          String(res.error || '').includes('lembretes_sala');
+        setFeedback({
+          type: 'error',
+          text: missingTable
+            ? 'A tabela "lembretes_sala" ainda não foi criada no Supabase. Execute o script supabase_lembretes_schema.sql no SQL Editor do Supabase.'
+            : `Erro ao carregar lembretes: ${res.error}`
+        });
+      }
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticatedAndReady, onLembretesUpdated]);
+
+  const handleLoginSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthLoading(true);
+
+    const res = await loginProfessorSupabase({
+      login: loginInput,
+      senha: senhaInput
+    });
+
+    setAuthLoading(false);
+
+    if (!res.success) {
+      const missingTable =
+        String(res.error || '').includes('does not exist') ||
+        String(res.error || '').includes('Could not find the table') ||
+        String(res.error || '').includes('professores_acesso');
+      setAuthError(
+        missingTable
+          ? 'A tabela "professores_acesso" ainda não foi criada no Supabase. Execute o script supabase_lembretes_schema.sql no SQL Editor do Supabase.'
+          : res.error
+      );
+      return;
+    }
+
+    const user = res.professor;
+    setAuthUser(user);
+    saveSession(user);
+    setSenhaInput('');
+    setNomeExibicao(user.nome || user.login);
+    setForm((prev) => ({ ...prev, professor: user.nome || user.login }));
+  };
+
+  const handlePasswordChangeSubmit = async (e) => {
+    e.preventDefault();
+    setPasswordError('');
+
+    if (novaSenha.length < 6) {
+      setPasswordError('A nova senha deve ter pelo menos 6 caracteres.');
+      return;
+    }
+    if (novaSenha !== confirmarSenha) {
+      setPasswordError('A confirmação de senha não confere.');
+      return;
+    }
+
+    setPasswordLoading(true);
+    const res = await alterarSenhaProfessorSupabase({
+      login: authUser.login,
+      novaSenha,
+      nome: nomeExibicao
+    });
+    setPasswordLoading(false);
+
+    if (!res.success) {
+      setPasswordError(res.error);
+      return;
+    }
+
+    const updatedUser = res.professor;
+    setAuthUser(updatedUser);
+    saveSession(updatedUser);
+    setIsChangingPassword(false);
+    setNovaSenha('');
+    setConfirmarSenha('');
+    setPasswordError('');
+    setForm((prev) => ({ ...prev, professor: updatedUser.nome || updatedUser.login }));
+    setFeedback({
+      type: 'success',
+      text: 'Senha alterada com sucesso! Agora você já pode gerenciar os lembretes da sala.'
+    });
+  };
+
+  const handleLogout = () => {
+    saveSession(null);
+    setAuthUser(null);
+    setIsChangingPassword(false);
+    setLoginInput('');
+    setSenhaInput('');
+    setNovaSenha('');
+    setConfirmarSenha('');
+    setAuthError('');
+    setPasswordError('');
+    setFeedback(null);
+  };
+
+  const openChangePassword = () => {
+    setNomeExibicao(authUser?.nome || authUser?.login || '');
+    setNovaSenha('');
+    setConfirmarSenha('');
+    setPasswordError('');
+    setIsChangingPassword(true);
+  };
+
+  const resetForm = () => {
+    setForm({
+      titulo: '',
+      mensagem: '',
+      professor: authUser?.nome || authUser?.login || '',
+      sala: '',
+      cor: '#0284C7',
+      ativo: true
+    });
+    setEditingId(null);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!form.titulo.trim() || !form.mensagem.trim()) return;
+
+    setSaving(true);
+    setFeedback(null);
+
+    let res;
+    if (editingId) {
+      res = await updateLembreteSalaSupabase(editingId, {
+        titulo: form.titulo.trim(),
+        mensagem: form.mensagem.trim(),
+        professor: form.professor.trim(),
+        sala: form.sala.trim(),
+        cor: form.cor,
+        ativo: form.ativo
+      });
+    } else {
+      res = await createLembreteSalaSupabase(form);
+    }
+
+    setSaving(false);
+
+    if (res.success) {
+      setFeedback({
+        type: 'success',
+        text: editingId
+          ? 'Lembrete atualizado no Supabase com sucesso!'
+          : 'Lembrete publicado! Ele já vai aparecer no painel de Avisos / Lembretes.'
+      });
+      resetForm();
+      await carregarLembretes(false);
+    } else {
+      setFeedback({
+        type: 'error',
+        text: `Não foi possível salvar no Supabase: ${res.error}`
+      });
+    }
+  };
+
+  const handleEdit = (item) => {
+    setEditingId(item.id);
+    setForm({
+      titulo: item.titulo || '',
+      mensagem: item.mensagem || '',
+      professor: item.professor || authUser?.nome || '',
+      sala: item.sala || '',
+      cor: item.cor || '#0284C7',
+      ativo: item.ativo !== false
+    });
+    setFeedback(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleToggleAtivo = async (item) => {
+    setBusyId(item.id);
+    setFeedback(null);
+    const novoStatus = !item.ativo;
+    const res = await updateLembreteSalaSupabase(item.id, { ativo: novoStatus });
+    setBusyId(null);
+
+    if (res.success) {
+      setFeedback({
+        type: 'success',
+        text: novoStatus
+          ? `Lembrete "${item.titulo}" ativado no painel.`
+          : `Lembrete "${item.titulo}" pausado.`
+      });
+      await carregarLembretes(false);
+    } else {
+      setFeedback({
+        type: 'error',
+        text: `Erro ao alterar status: ${res.error}`
+      });
+    }
+  };
+
+  const handleDelete = async (item) => {
+    const confirmed = window.confirm(`Deseja excluir o lembrete "${item.titulo}"?`);
+    if (!confirmed) return;
+
+    setBusyId(item.id);
+    setFeedback(null);
+    const res = await deleteLembreteSalaSupabase(item.id);
+    setBusyId(null);
+
+    if (res.success) {
+      if (editingId === item.id) {
+        resetForm();
+      }
+      setFeedback({
+        type: 'success',
+        text: 'Lembrete excluído do Supabase.'
+      });
+      await carregarLembretes(false);
+    } else {
+      setFeedback({
+        type: 'error',
+        text: `Erro ao excluir lembrete: ${res.error}`
+      });
+    }
+  };
+
+  const formatDateShort = (iso) => {
+    if (!iso) return '';
+    try {
+      return new Date(iso).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch {
+      return '';
+    }
+  };
+
+  // =========================================================================
+  // TELA 1: LOGIN DO PROFESSOR
+  // =========================================================================
+  if (!authUser) {
+    return (
+      <div className="portal-prof-page portal-auth-wrapper">
+        <div className="portal-auth-card">
+          <div className="portal-auth-head">
+            <div className="portal-prof-icon-badge">
+              <Lock size={26} />
+            </div>
+            <div>
+              <h1 className="portal-prof-title">Acesso dos Professores</h1>
+              <p className="portal-prof-subtitle">
+                Entre com seu login e senha para publicar lembretes da sala.
+              </p>
+            </div>
+          </div>
+
+          <div className="portal-auth-hint">
+            <KeyRound size={18} />
+            <span>
+              <strong>Primeiro acesso:</strong> digite seu login (ex.: <code>prof.ana</code>) e a senha inicial <code>sesisenaisp</code>. Após entrar, você cadastrará sua senha pessoal.
+            </span>
+          </div>
+
+          {authError && (
+            <div className="portal-feedback error portal-feedback-inline">
+              <AlertCircle size={18} />
+              <span>{authError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleLoginSubmit} className="portal-form">
+            <div className="portal-field">
+              <label htmlFor="login-professor">Login do Professor *</label>
+              <input
+                id="login-professor"
+                type="text"
+                placeholder="Ex: prof.ana"
+                value={loginInput}
+                onChange={(e) => setLoginInput(e.target.value)}
+                autoComplete="username"
+                autoFocus
+                required
+              />
+            </div>
+
+            <div className="portal-field">
+              <label htmlFor="senha-professor">Senha *</label>
+              <div className="portal-password-input-wrap">
+                <input
+                  id="senha-professor"
+                  type={showSenhaLogin ? 'text' : 'password'}
+                  placeholder="Digite sua senha"
+                  value={senhaInput}
+                  onChange={(e) => setSenhaInput(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  className="portal-password-toggle"
+                  onClick={() => setShowSenhaLogin((prev) => !prev)}
+                  aria-label={showSenhaLogin ? 'Ocultar senha' : 'Mostrar senha'}
+                >
+                  {showSenhaLogin ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" className="portal-submit-btn" disabled={authLoading}>
+              {authLoading ? (
+                <>
+                  <Loader2 size={18} className="portal-spin" />
+                  Verificando...
+                </>
+              ) : (
+                <>
+                  <Lock size={18} />
+                  Entrar no Ambiente
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="portal-btn portal-btn-secondary portal-btn-full"
+              onClick={onBackToPanel}
+            >
+              <ArrowLeft size={18} />
+              Voltar ao Painel da TV
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // TELA 2: TROCA DE SENHA OBRIGATÓRIA (OU VOLUNTÁRIA)
+  // =========================================================================
+  const obrigatorioTrocar = Boolean(authUser.precisaTrocarSenha);
+  if (obrigatorioTrocar || isChangingPassword) {
+    return (
+      <div className="portal-prof-page portal-auth-wrapper">
+        <div className="portal-auth-card">
+          <div className="portal-auth-head">
+            <div className="portal-prof-icon-badge" style={{ background: '#0284C7' }}>
+              <KeyRound size={26} />
+            </div>
+            <div>
+              <h1 className="portal-prof-title">
+                {obrigatorioTrocar ? 'Defina sua Nova Senha' : 'Alterar Senha'}
+              </h1>
+              <p className="portal-prof-subtitle">
+                {obrigatorioTrocar
+                  ? `Bem-vindo(a), ${authUser.login}! Por segurança, troque a senha padrão antes de continuar.`
+                  : `Alterando a senha do acesso: ${authUser.login}`}
+              </p>
+            </div>
+          </div>
+
+          {passwordError && (
+            <div className="portal-feedback error portal-feedback-inline">
+              <AlertCircle size={18} />
+              <span>{passwordError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handlePasswordChangeSubmit} className="portal-form">
+            <div className="portal-field">
+              <label htmlFor="prof-nome-exibicao">Seu Nome (aparecerá nos lembretes)</label>
+              <input
+                id="prof-nome-exibicao"
+                type="text"
+                placeholder="Ex: Prof.ª Ana Paula"
+                value={nomeExibicao}
+                onChange={(e) => setNomeExibicao(e.target.value)}
+                maxLength={60}
+              />
+            </div>
+
+            <div className="portal-field">
+              <label htmlFor="prof-nova-senha">Nova Senha * (mínimo 6 caracteres)</label>
+              <div className="portal-password-input-wrap">
+                <input
+                  id="prof-nova-senha"
+                  type={showNovaSenha ? 'text' : 'password'}
+                  placeholder="Digite sua nova senha pessoal"
+                  value={novaSenha}
+                  onChange={(e) => setNovaSenha(e.target.value)}
+                  autoComplete="new-password"
+                  minLength={6}
+                  required
+                />
+                <button
+                  type="button"
+                  className="portal-password-toggle"
+                  onClick={() => setShowNovaSenha((prev) => !prev)}
+                  aria-label={showNovaSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                >
+                  {showNovaSenha ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="portal-field">
+              <label htmlFor="prof-confirmar-senha">Confirmar Nova Senha *</label>
+              <input
+                id="prof-confirmar-senha"
+                type={showNovaSenha ? 'text' : 'password'}
+                placeholder="Repita a nova senha"
+                value={confirmarSenha}
+                onChange={(e) => setConfirmarSenha(e.target.value)}
+                autoComplete="new-password"
+                minLength={6}
+                required
+              />
+            </div>
+
+            <button type="submit" className="portal-submit-btn" disabled={passwordLoading}>
+              {passwordLoading ? (
+                <>
+                  <Loader2 size={18} className="portal-spin" />
+                  Salvando nova senha...
+                </>
+              ) : (
+                <>
+                  <Save size={18} />
+                  Salvar Nova Senha e Continuar
+                </>
+              )}
+            </button>
+
+            <div className="portal-auth-footer-row">
+              {!obrigatorioTrocar && (
+                <button
+                  type="button"
+                  className="portal-btn portal-btn-secondary"
+                  onClick={() => setIsChangingPassword(false)}
+                >
+                  Cancelar
+                </button>
+              )}
+              <button
+                type="button"
+                className="portal-btn portal-btn-secondary"
+                onClick={handleLogout}
+              >
+                <LogOut size={16} />
+                Sair
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // TELA 3: AMBIENTE DE GERENCIAMENTO DE LEMBRETES DA SALA
+  // =========================================================================
+  const ativosCount = lembretes.filter((l) => l.ativo).length;
+
+  return (
+    <div className="portal-prof-page">
+      <header className="portal-prof-header">
+        <div className="portal-prof-brand">
+          <div className="portal-prof-icon-badge">
+            <NotebookPen size={26} />
+          </div>
+          <div>
+            <h1 className="portal-prof-title">Ambiente dos Professores</h1>
+            <p className="portal-prof-subtitle">
+              Cadastre lembretes da sala — eles alimentam automaticamente o bloco Avisos / Lembretes do painel.
+            </p>
+          </div>
+        </div>
+
+        <div className="portal-prof-header-actions">
+          <span className="portal-user-pill" title={`Logado como ${authUser.login}`}>
+            <User size={15} />
+            {authUser.nome || authUser.login}
+          </span>
+          <button
+            type="button"
+            className="portal-btn portal-btn-secondary"
+            onClick={openChangePassword}
+          >
+            <KeyRound size={16} />
+            Alterar Senha
+          </button>
+          <button
+            type="button"
+            className="portal-btn portal-btn-secondary"
+            onClick={() => carregarLembretes(true)}
+            disabled={loading}
+          >
+            <RefreshCw size={16} className={loading ? 'portal-spin' : ''} />
+            Atualizar
+          </button>
+          <button
+            type="button"
+            className="portal-btn portal-btn-secondary"
+            onClick={handleLogout}
+          >
+            <LogOut size={16} />
+            Sair
+          </button>
+          <button
+            type="button"
+            className="portal-btn portal-btn-primary"
+            onClick={onBackToPanel}
+          >
+            <ArrowLeft size={16} />
+            Voltar ao Painel
+          </button>
+        </div>
+      </header>
+
+      {feedback && (
+        <div className={`portal-feedback ${feedback.type}`}>
+          {feedback.type === 'success' ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
+          <span>{feedback.text}</span>
+          <button
+            type="button"
+            className="portal-feedback-close"
+            onClick={() => setFeedback(null)}
+            aria-label="Fechar aviso"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      <div className="portal-prof-grid">
+        {/* Coluna esquerda: Formulário + Pré-visualização */}
+        <section className="portal-card">
+          <div className="portal-card-head">
+            <h2>{editingId ? 'Editar Lembrete' : 'Novo Lembrete para a Sala'}</h2>
+            {editingId && (
+              <button type="button" className="portal-link-btn" onClick={resetForm}>
+                Cancelar edição
+              </button>
+            )}
+          </div>
+
+          <form onSubmit={handleSubmit} className="portal-form">
+            <div className="portal-field">
+              <label htmlFor="prof-titulo">Título do Lembrete *</label>
+              <input
+                id="prof-titulo"
+                type="text"
+                placeholder="Ex: Trazer caderno de Artes"
+                value={form.titulo}
+                onChange={(e) => setForm({ ...form, titulo: e.target.value })}
+                maxLength={100}
+                required
+              />
+            </div>
+
+            <div className="portal-field">
+              <label htmlFor="prof-mensagem">Mensagem para a Sala *</label>
+              <textarea
+                id="prof-mensagem"
+                placeholder="Ex: Pegar os materiais ao chegar e guardar a garrafinha na mesa."
+                value={form.mensagem}
+                onChange={(e) => setForm({ ...form, mensagem: e.target.value })}
+                rows={4}
+                maxLength={350}
+                required
+              />
+            </div>
+
+            <div className="portal-field-row">
+              <div className="portal-field">
+                <label htmlFor="prof-nome">Professor(a) (opcional)</label>
+                <input
+                  id="prof-nome"
+                  type="text"
+                  placeholder="Ex: Prof.ª Ana"
+                  value={form.professor}
+                  onChange={(e) => setForm({ ...form, professor: e.target.value })}
+                  maxLength={60}
+                />
+              </div>
+
+              <div className="portal-field">
+                <label htmlFor="prof-sala">Sala / Turma (opcional)</label>
+                <input
+                  id="prof-sala"
+                  type="text"
+                  placeholder="Ex: 2º Ano A"
+                  value={form.sala}
+                  onChange={(e) => setForm({ ...form, sala: e.target.value })}
+                  maxLength={40}
+                />
+              </div>
+            </div>
+
+            <div className="portal-field">
+              <label>Cor de Destaque</label>
+              <div className="portal-colors-row">
+                {CORES_PRESET.map((preset) => (
+                  <button
+                    key={preset.hex}
+                    type="button"
+                    title={preset.nome}
+                    className={`portal-color-dot ${form.cor === preset.hex ? 'selected' : ''}`}
+                    style={{ backgroundColor: preset.hex }}
+                    onClick={() => setForm({ ...form, cor: preset.hex })}
+                  />
+                ))}
+                <input
+                  type="color"
+                  aria-label="Escolher cor personalizada"
+                  value={form.cor}
+                  onChange={(e) => setForm({ ...form, cor: e.target.value })}
+                  className="portal-color-picker"
+                />
+              </div>
+            </div>
+
+            <label className="portal-checkbox-row">
+              <input
+                type="checkbox"
+                checked={form.ativo}
+                onChange={(e) => setForm({ ...form, ativo: e.target.checked })}
+              />
+              <span>Exibir imediatamente no painel da sala (Ativo)</span>
+            </label>
+
+            <button type="submit" className="portal-submit-btn" disabled={saving}>
+              {saving ? (
+                <>
+                  <Loader2 size={18} className="portal-spin" />
+                  Salvando no Supabase...
+                </>
+              ) : editingId ? (
+                <>
+                  <Save size={18} />
+                  Salvar Alterações
+                </>
+              ) : (
+                <>
+                  <Plus size={18} />
+                  Publicar Lembrete
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Pré-visualização de como aparecerá na TV */}
+          <div className="portal-preview-section">
+            <span className="portal-preview-label">Pré-visualização no Painel da TV</span>
+            <div
+              className="portal-preview-card"
+              style={{ borderLeft: `6px solid ${form.cor}` }}
+            >
+              <div className="portal-preview-title" style={{ color: form.cor }}>
+                {form.titulo.trim() || 'TÍTULO DO LEMBRETE'}
+              </div>
+              <div className="portal-preview-msg">
+                {form.mensagem.trim() || 'A mensagem digitada aparecerá aqui no bloco AVISO / LEMBRETE.'}
+              </div>
+              {(form.professor.trim() || form.sala.trim()) && (
+                <div className="portal-preview-meta">
+                  {[form.sala.trim(), form.professor.trim()].filter(Boolean).join(' • ')}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Coluna direita: Lista de Lembretes no Supabase */}
+        <section className="portal-card">
+          <div className="portal-card-head">
+            <h2>Lembretes Cadastrados ({lembretes.length})</h2>
+            <span className="portal-active-pill">{ativosCount} ativos no painel</span>
+          </div>
+
+          {loading ? (
+            <div className="portal-empty-state">
+              <Loader2 size={32} className="portal-spin" />
+              <p>Carregando lembretes do Supabase...</p>
+            </div>
+          ) : lembretes.length === 0 ? (
+            <div className="portal-empty-state">
+              <NotebookPen size={36} />
+              <p>Nenhum lembrete cadastrado ainda.</p>
+              <span>Use o formulário ao lado para publicar o primeiro lembrete da sala.</span>
+            </div>
+          ) : (
+            <div className="portal-list">
+              {lembretes.map((item) => {
+                const isBusy = busyId === item.id;
+                return (
+                  <article
+                    key={item.id}
+                    className={`portal-item ${!item.ativo ? 'inactive' : ''}`}
+                    style={{ borderLeft: `6px solid ${item.cor || '#0284C7'}` }}
+                  >
+                    <div className="portal-item-content">
+                      <div className="portal-item-top">
+                        <h3>{item.titulo}</h3>
+                        <span className={`portal-status-badge ${item.ativo ? 'on' : 'off'}`}>
+                          {item.ativo ? 'Ativo' : 'Pausado'}
+                        </span>
+                      </div>
+                      <p className="portal-item-msg">{item.mensagem}</p>
+                      <div className="portal-item-meta">
+                        {item.sala && <span>🏫 {item.sala}</span>}
+                        {item.professor && <span>👩‍🏫 {item.professor}</span>}
+                        {item.created_at && <span>🕒 {formatDateShort(item.created_at)}</span>}
+                      </div>
+                    </div>
+
+                    <div className="portal-item-actions">
+                      <button
+                        type="button"
+                        className="portal-icon-btn"
+                        title={item.ativo ? 'Pausar no painel' : 'Ativar no painel'}
+                        onClick={() => handleToggleAtivo(item)}
+                        disabled={isBusy}
+                      >
+                        {item.ativo ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                      <button
+                        type="button"
+                        className="portal-icon-btn"
+                        title="Editar lembrete"
+                        onClick={() => handleEdit(item)}
+                        disabled={isBusy}
+                      >
+                        <Edit3 size={17} />
+                      </button>
+                      <button
+                        type="button"
+                        className="portal-icon-btn danger"
+                        title="Excluir lembrete"
+                        onClick={() => handleDelete(item)}
+                        disabled={isBusy}
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

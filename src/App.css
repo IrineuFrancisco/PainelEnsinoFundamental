@@ -224,6 +224,134 @@
   gap: 8px;
 }
 
+.cardapio-hoje-card {
+  justify-content: flex-start;
+  gap: 18px;
+}
+
+.cardapio-hoje-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.08);
+}
+
+.cardapio-hoje-dia {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cardapio-hoje-icone {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.cardapio-hoje-titulo {
+  font-family: var(--font-momo);
+  font-weight: 900;
+  font-size: 1.15rem;
+  color: #000000;
+  text-transform: uppercase;
+}
+
+.cardapio-periodo-badge {
+  color: #ffffff;
+  font-family: var(--font-momo);
+  font-weight: 900;
+  font-size: 0.9rem;
+  padding: 6px 14px;
+  border-radius: 999px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.cardapio-hoje-body {
+  gap: 10px;
+}
+
+.cardapio-state-box {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.cardapio-state-emoji {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.cardapio-day-badge {
+  font-family: var(--font-momo);
+  font-weight: 900;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.65);
+  color: #1E293B;
+  padding: 5px 14px;
+  border-radius: 999px;
+}
+
+.cardapio-state-text {
+  font-family: var(--font-momo);
+  font-weight: 800;
+  font-size: 1.15rem;
+  color: #1E293B;
+  margin: 0;
+}
+
+.cardapio-spinner {
+  color: #0284C7;
+  animation: cardapioSpin 1s linear infinite;
+}
+
+@keyframes cardapioSpin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cardapio-media-wrapper {
+  margin-top: auto;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.cardapio-media-img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 18px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  display: block;
+}
+
+.cardapio-media-fallback {
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.6);
+  color: #475569;
+  font-family: var(--font-main);
+  font-weight: 700;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
 /* Column 3: Lembrete & Mascote */
 .lembrete-card {
   background-color: var(--card-remind);

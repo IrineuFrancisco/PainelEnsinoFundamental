@@ -1,9 +1,166 @@
 import { createClient } from '@supabase/supabase-js';
 import { savePanelDataToLocal } from './mediaHelpers';
+import { getBrasiliaTimeParts } from './timeSync';
+
 // Credenciais do Supabase (Vite / React env + fallback)
-const supabaseUrl = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_URL) || (typeof process !== 'undefined' && process.env?.REACT_APP_SUPABASE_URL) || 'https://qfnibnhjdnczxoublxif.supabase.co';
-const supabaseAnonKey = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_ANON_KEY) || (typeof process !== 'undefined' && process.env?.REACT_APP_SUPABASE_ANON_KEY) || 'sb_publishable_rZf4HnUkAiO16oaQwserjg_Axj-2BwL';
+const supabaseUrl =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_URL) ||
+  (typeof process !== 'undefined' && process.env?.REACT_APP_SUPABASE_URL) ||
+  'https://qfnibnhjdnczxoublxif.supabase.co';
+
+const supabaseAnonKey =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_ANON_KEY) ||
+  (typeof process !== 'undefined' && process.env?.REACT_APP_SUPABASE_ANON_KEY) ||
+  'sb_publishable_rZf4HnUkAiO16oaQwserjg_Axj-2BwL';
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+/**
+ * Converte links de compartilhamento do Google Drive (/file/d/<ID> ou id=<ID>)
+ * para URL direta de imagem (https://lh3.googleusercontent.com/d/<ID>).
+ */
+export function normalizeMediaUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.includes('drive.google.com') || trimmed.includes('docs.google.com')) {
+    const fileMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (fileMatch && fileMatch[1]) {
+      return `https://lh3.googleusercontent.com/d/${fileMatch[1]}`;
+    }
+
+    const idMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (idMatch && idMatch[1]) {
+      return `https://lh3.googleusercontent.com/d/${idMatch[1]}`;
+    }
+  }
+
+  return trimmed;
+}
+
+function normalizeText(value = '') {
+  return String(value)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function normalizarPeriodoChave(periodo = '') {
+  const norm = normalizeText(periodo);
+  if (norm.includes('manha')) return 'manha';
+  if (norm.includes('almoco')) return 'almoco';
+  if (norm.includes('tarde') || norm.includes('lanche')) return 'tarde';
+  return norm;
+}
+
+/**
+ * Faz o parse da mensagem no formato:
+ * "MANHÃ: itens | ALMOÇO: itens | TARDE: itens"
+ */
+export function parseCardapioRefeicoes(mensagem = '') {
+  if (!mensagem || typeof mensagem !== 'string') return [];
+
+  return mensagem
+    .split('|')
+    .map((bloco) => bloco.trim())
+    .filter(Boolean)
+    .map((bloco) => {
+      const colonIdx = bloco.indexOf(':');
+      if (colonIdx === -1) {
+        const itens = bloco.trim();
+        return {
+          periodo: 'CARDÁPIO',
+          chave: 'geral',
+          itens,
+          itensLista: itens
+            .split(/[,;\n]+/)
+            .map((item) => item.trim())
+            .filter(Boolean)
+        };
+      }
+
+      const periodo = bloco.slice(0, colonIdx).trim();
+      const itens = bloco.slice(colonIdx + 1).trim();
+      return {
+        periodo,
+        chave: normalizarPeriodoChave(periodo),
+        itens,
+        itensLista: itens
+          .split(/[,;\n]+/)
+          .map((item) => item.trim())
+          .filter(Boolean)
+      };
+    })
+    .filter((entry) => entry.itens.length > 0);
+}
+
+/**
+ * Busca exclusivamente o cardápio ativo do dia atual no Supabase (tabela 'avisos').
+ * Usa horário de Brasília (UTC-3 fixo) para determinar o dia da semana.
+ */
+export async function fetchCardapioHojeSupabase(referenceDate) {
+  const { diaSemanaNome } = getBrasiliaTimeParts(referenceDate);
+
+  try {
+    const { data, error } = await supabase
+      .from('avisos')
+      .select('*')
+      .eq('tipo', 'cardapio')
+      .eq('ativo', true)
+      .order('ordem', { ascending: true });
+
+    if (error) {
+      throw error;
+    }
+
+    const registrosAtivos = (data || []).filter((item) => item && item.ativo !== false);
+    const diaHojeNorm = normalizeText(diaSemanaNome);
+
+    const registroHoje =
+      registrosAtivos.find((item) => typeof item.titulo === 'string' && item.titulo.includes(diaSemanaNome)) ||
+      registrosAtivos.find((item) => normalizeText(item.titulo).includes(diaHojeNorm)) ||
+      null;
+
+    if (!registroHoje) {
+      return {
+        success: true,
+        cardapio: null,
+        diaHoje: diaSemanaNome
+      };
+    }
+
+    const rawMediaUrl = registroHoje.imagem_url || registroHoje.midia_url || null;
+    const imagemUrl = normalizeMediaUrl(rawMediaUrl);
+    const refeicoes = parseCardapioRefeicoes(registroHoje.mensagem);
+
+    return {
+      success: true,
+      diaHoje: diaSemanaNome,
+      cardapio: {
+        id: registroHoje.id,
+        titulo: registroHoje.titulo || diaSemanaNome,
+        diaSemana: diaSemanaNome,
+        mensagem: registroHoje.mensagem || '',
+        refeicoes,
+        imagemUrl,
+        icone: registroHoje.icone || '🍽️',
+        cor: registroHoje.cor || '#10B981',
+        ordem: registroHoje.ordem,
+        raw: registroHoje
+      }
+    };
+  } catch (err) {
+    console.warn('[Supabase] Erro ao buscar cardápio do dia:', err);
+    return {
+      success: false,
+      cardapio: null,
+      diaHoje: diaSemanaNome,
+      error: err?.message || 'Erro ao consultar o cardápio no Supabase'
+    };
+  }
+}
 function normalizarDiaChave(titulo = '') {
   const t = String(titulo).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (t.includes('segunda')) return 'segunda';
@@ -53,11 +210,13 @@ function parseMensagemCardapio(mensagem = '') {
 export async function fetchCardapioSupabase(currentPanelData) {
   try {
     console.log('[Supabase] Consultando cardápio na tabela avisos (tipo = cardapio)...');
-    // 1. Tenta buscar na tabela 'avisos' onde tipo = 'cardapio'
+    // 1. Tenta buscar na tabela 'avisos' onde tipo = 'cardapio' e ativo = true
     const { data: avisosData, error: avisosError } = await supabase
       .from('avisos')
       .select('*')
-      .eq('tipo', 'cardapio');
+      .eq('tipo', 'cardapio')
+      .eq('ativo', true)
+      .order('ordem', { ascending: true });
     if (!avisosError && avisosData && avisosData.length > 0) {
       const cardapioFormatado = { ...currentPanelData?.cardapio };
       avisosData.forEach((item) => {
@@ -227,5 +386,395 @@ export async function uploadCardapioToSupabase(cardapioData) {
   } catch (err) {
     console.error('[Supabase Import Exception]:', err);
     return { success: false, error: err.message };
+  }
+}
+
+// ===================================================================
+// LEMBRETES DA SALA (Ambiente dos Professores -> tabela 'lembretes_sala')
+// ===================================================================
+
+/**
+ * Busca lembretes da sala cadastrados pelos professores na tabela 'lembretes_sala'.
+ */
+export async function fetchLembretesSalaSupabase({ onlyActive = true } = {}) {
+  try {
+    let query = supabase
+      .from('lembretes_sala')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (onlyActive) {
+      query = query.eq('ativo', true);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      throw error;
+    }
+
+    const formatted = (data || []).map((item) => ({
+      id: item.id,
+      titulo: item.titulo || '',
+      mensagem: item.mensagem || '',
+      professor: item.professor || '',
+      sala: item.sala || '',
+      cor: item.cor || '#0284C7',
+      ativo: item.ativo !== false,
+      created_at: item.created_at,
+      updated_at: item.updated_at,
+      origem: 'lembretes_sala'
+    }));
+
+    return { success: true, data: formatted };
+  } catch (err) {
+    console.warn('[Supabase] Erro ao buscar lembretes_sala:', err);
+    return {
+      success: false,
+      data: [],
+      error: err?.message || 'Erro ao consultar lembretes no Supabase'
+    };
+  }
+}
+
+/**
+ * Insere um novo lembrete da sala na tabela 'lembretes_sala'.
+ */
+export async function createLembreteSalaSupabase({
+  titulo,
+  mensagem,
+  professor = '',
+  sala = '',
+  cor = '#0284C7',
+  ativo = true
+}) {
+  try {
+    const payload = {
+      titulo: String(titulo || '').trim(),
+      mensagem: String(mensagem || '').trim(),
+      professor: String(professor || '').trim(),
+      sala: String(sala || '').trim(),
+      cor: cor || '#0284C7',
+      ativo: Boolean(ativo)
+    };
+
+    const { data, error } = await supabase
+      .from('lembretes_sala')
+      .insert(payload)
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return { success: true, data };
+  } catch (err) {
+    console.error('[Supabase] Erro ao criar lembrete_sala:', err);
+    return {
+      success: false,
+      error: err?.message || 'Não foi possível salvar o lembrete no Supabase'
+    };
+  }
+}
+
+/**
+ * Atualiza um lembrete existente na tabela 'lembretes_sala'.
+ */
+export async function updateLembreteSalaSupabase(id, updates) {
+  try {
+    const payload = {
+      ...updates,
+      updated_at: new Date().toISOString()
+    };
+
+    const { data, error } = await supabase
+      .from('lembretes_sala')
+      .update(payload)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return { success: true, data };
+  } catch (err) {
+    console.error('[Supabase] Erro ao atualizar lembrete_sala:', err);
+    return {
+      success: false,
+      error: err?.message || 'Não foi possível atualizar o lembrete no Supabase'
+    };
+  }
+}
+
+/**
+ * Exclui um lembrete da tabela 'lembretes_sala'.
+ */
+export async function deleteLembreteSalaSupabase(id) {
+  try {
+    const { error } = await supabase
+      .from('lembretes_sala')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      throw error;
+    }
+
+    return { success: true };
+  } catch (err) {
+    console.error('[Supabase] Erro ao excluir lembrete_sala:', err);
+    return {
+      success: false,
+      error: err?.message || 'Não foi possível excluir o lembrete no Supabase'
+    };
+  }
+}
+
+// ===================================================================
+// AUTENTICAÇÃO DOS PROFESSORES (tabela 'professores_acesso')
+// ===================================================================
+
+export const SENHA_INICIAL_PROFESSOR = 'sesisenaisp';
+
+function sha256Fallback(ascii) {
+  const rightRotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
+  const maxWord = Math.pow(2, 32);
+  let result = '';
+  const words = [];
+  const asciiBitLength = ascii.length * 8;
+  const hash = [];
+  const k = [];
+  let primeCounter = 0;
+
+  const isComposite = {};
+  for (let candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (let i = 0; i < 313; i += candidate) {
+        isComposite[i] = candidate;
+      }
+      hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
+      k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+
+  ascii += '\x80';
+  while ((ascii.length % 64) - 56) ascii += '\x00';
+  for (let i = 0; i < ascii.length; i++) {
+    const j = ascii.charCodeAt(i);
+    words[i >> 2] |= j << (((3 - i) % 4) * 8);
+  }
+  words[words.length] = (asciiBitLength / maxWord) | 0;
+  words[words.length] = asciiBitLength;
+
+  for (let j = 0; j < words.length; ) {
+    const w = words.slice(j, (j += 16));
+    const oldHash = hash.slice(0);
+    for (let i = 0; i < 64; i++) {
+      const w15 = w[i - 15];
+      const w2 = w[i - 2];
+      const a = hash[0];
+      const e = hash[4];
+      const temp1 =
+        hash[7] +
+        (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
+        ((e & hash[5]) ^ (~e & hash[6])) +
+        k[i] +
+        (w[i] =
+          i < 16
+            ? w[i]
+            : (w[i - 16] +
+                (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
+                w[i - 7] +
+                (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) |
+              0);
+      const temp2 =
+        (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
+        ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash[7] = hash[6];
+      hash[6] = hash[5];
+      hash[5] = hash[4];
+      hash[4] = (hash[3] + temp1) | 0;
+      hash[3] = hash[2];
+      hash[2] = hash[1];
+      hash[1] = hash[0];
+      hash[0] = (temp1 + temp2) | 0;
+    }
+    for (let i = 0; i < 8; i++) {
+      hash[i] = (hash[i] + oldHash[i]) | 0;
+    }
+  }
+
+  for (let i = 0; i < 8; i++) {
+    for (let j = 3; j + 1; j--) {
+      const b = (hash[i] >> (j * 8)) & 255;
+      result += (b < 16 ? '0' : '') + b.toString(16);
+    }
+  }
+  return result;
+}
+
+export async function hashSenhaProfessor(senha) {
+  const input = `sesi_prof::${String(senha || '')}`;
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+      const encoded = new TextEncoder().encode(input);
+      const digest = await crypto.subtle.digest('SHA-256', encoded);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+  } catch (err) {
+    console.warn('[Auth] Web Crypto indisponível, usando SHA-256 JS:', err);
+  }
+  const utf8 = unescape(encodeURIComponent(input));
+  return sha256Fallback(utf8);
+}
+
+function normalizeLogin(login = '') {
+  return String(login || '').trim().toLowerCase();
+}
+
+/**
+ * Autentica o professor via tabela 'professores_acesso'.
+ * Se o login ainda não existir e a senha for 'sesisenaisp', cria o acesso inicial
+ * marcando precisa_trocar_senha = true.
+ */
+export async function loginProfessorSupabase({ login, senha }) {
+  const loginNorm = normalizeLogin(login);
+  const senhaStr = String(senha || '');
+
+  if (!loginNorm || !senhaStr) {
+    return { success: false, error: 'Informe o login e a senha.' };
+  }
+
+  try {
+    const { data: existing, error: fetchError } = await supabase
+      .from('professores_acesso')
+      .select('*')
+      .eq('login', loginNorm)
+      .maybeSingle();
+
+    if (fetchError) {
+      throw fetchError;
+    }
+
+    const senhaHash = await hashSenhaProfessor(senhaStr);
+
+    if (!existing) {
+      if (senhaStr !== SENHA_INICIAL_PROFESSOR) {
+        return {
+          success: false,
+          error: 'Login não encontrado ou senha inicial incorreta.'
+        };
+      }
+
+      const { data: created, error: insertError } = await supabase
+        .from('professores_acesso')
+        .insert({
+          login: loginNorm,
+          nome: String(login || '').trim(),
+          senha_hash: senhaHash,
+          precisa_trocar_senha: true
+        })
+        .select()
+        .single();
+
+      if (insertError) {
+        throw insertError;
+      }
+
+      return {
+        success: true,
+        professor: {
+          id: created.id,
+          login: created.login,
+          nome: created.nome || created.login,
+          precisaTrocarSenha: true
+        }
+      };
+    }
+
+    if (existing.senha_hash !== senhaHash) {
+      return { success: false, error: 'Login ou senha incorretos.' };
+    }
+
+    return {
+      success: true,
+      professor: {
+        id: existing.id,
+        login: existing.login,
+        nome: existing.nome || existing.login,
+        precisaTrocarSenha: Boolean(existing.precisa_trocar_senha)
+      }
+    };
+  } catch (err) {
+    console.error('[Supabase Auth] Erro ao autenticar professor:', err);
+    return {
+      success: false,
+      error: err?.message || 'Erro ao verificar credenciais no Supabase.'
+    };
+  }
+}
+
+/**
+ * Atualiza a senha do professor na tabela 'professores_acesso' e libera o acesso.
+ */
+export async function alterarSenhaProfessorSupabase({ login, novaSenha, nome }) {
+  const loginNorm = normalizeLogin(login);
+  const senhaStr = String(novaSenha || '');
+
+  if (!loginNorm) {
+    return { success: false, error: 'Login inválido.' };
+  }
+  if (senhaStr.length < 6) {
+    return { success: false, error: 'A nova senha deve ter pelo menos 6 caracteres.' };
+  }
+  if (senhaStr === SENHA_INICIAL_PROFESSOR) {
+    return {
+      success: false,
+      error: 'A nova senha não pode ser igual à senha padrão (sesisenaisp).'
+    };
+  }
+
+  try {
+    const novaSenhaHash = await hashSenhaProfessor(senhaStr);
+    const updates = {
+      senha_hash: novaSenhaHash,
+      precisa_trocar_senha: false,
+      updated_at: new Date().toISOString()
+    };
+
+    if (typeof nome === 'string' && nome.trim()) {
+      updates.nome = nome.trim();
+    }
+
+    const { data, error } = await supabase
+      .from('professores_acesso')
+      .update(updates)
+      .eq('login', loginNorm)
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return {
+      success: true,
+      professor: {
+        id: data.id,
+        login: data.login,
+        nome: data.nome || data.login,
+        precisaTrocarSenha: false
+      }
+    };
+  } catch (err) {
+    console.error('[Supabase Auth] Erro ao alterar senha do professor:', err);
+    return {
+      success: false,
+      error: err?.message || 'Não foi possível atualizar a senha no Supabase.'
+    };
   }
 }

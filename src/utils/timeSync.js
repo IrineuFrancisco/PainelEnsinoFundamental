@@ -61,9 +61,61 @@ export function formatDateExtenso(date) {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
+export const DIAS_SEMANA_PT = [
+  'Domingo',
+  'Segunda-feira',
+  'Terça-feira',
+  'Quarta-feira',
+  'Quinta-feira',
+  'Sexta-feira',
+  'Sábado'
+];
+
+/**
+ * Converte uma Date para os componentes de data/hora no fuso fixo de Brasília (UTC-3, sem horário de verão).
+ */
+export function getBrasiliaTimeParts(date = getSyncedDate()) {
+  const baseDate = date instanceof Date ? date : new Date(date);
+  const brasiliaMs = baseDate.getTime() - 3 * 60 * 60 * 1000;
+  const brDate = new Date(brasiliaMs);
+
+  const dayOfWeek = brDate.getUTCDay();
+  const hours = brDate.getUTCHours();
+  const minutes = brDate.getUTCMinutes();
+  const seconds = brDate.getUTCSeconds();
+
+  return {
+    dayOfWeek,
+    diaSemanaNome: DIAS_SEMANA_PT[dayOfWeek],
+    hours,
+    minutes,
+    seconds,
+    totalMinutes: hours * 60 + minutes
+  };
+}
+
+/**
+ * Determina o período de refeição atual pelo horário de Brasília (UTC-3):
+ * - Antes das 09:30 -> 'MANHÃ'
+ * - 09:30 às 12:29  -> 'ALMOÇO'
+ * - A partir de 12:30 -> 'TARDE'
+ */
+export function getPeriodoRefeicaoAtual(date = getSyncedDate()) {
+  const { totalMinutes } = getBrasiliaTimeParts(date);
+
+  if (totalMinutes < 9 * 60 + 30) {
+    return { chave: 'manha', label: 'MANHÃ', titulo: 'CAFÉ DA MANHÃ' };
+  }
+  if (totalMinutes < 12 * 60 + 30) {
+    return { chave: 'almoco', label: 'ALMOÇO', titulo: 'ALMOÇO' };
+  }
+  return { chave: 'tarde', label: 'TARDE', titulo: 'CAFÉ DA TARDE' };
+}
+
 export function getDiaSemanaChave(date) {
   const dias = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
-  return dias[date.getDay()];
+  const { dayOfWeek } = getBrasiliaTimeParts(date);
+  return dias[dayOfWeek];
 }
 
 export function isTimeSyncActive() {
