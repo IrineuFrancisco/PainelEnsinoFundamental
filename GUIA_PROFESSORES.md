@@ -14,6 +14,8 @@ O mesmo servidor atende as duas salas de forma independente:
 
 *(Na própria TV, também é possível clicar no **logo do SESI** no canto superior esquerdo para trocar entre **1º Ano** e **2º Ano** ou abrir o **Ambiente dos Professores**.)*
 
+![Menu oculto no logo do SESI](./docs/imagens/02-menu-logo-sesi.png)
+
 ---
 
 ## 2. Primeiro Acesso e Cadastro
@@ -35,6 +37,8 @@ No primeiro acesso, será necessária a senha inicial padrão: **`sesisenaisp`**
 
 *(Alternativamente, se você digitar um login novo com a senha `sesisenaisp` diretamente na tela de login, o sistema abrirá automaticamente a tela para você cadastrar sua nova senha pessoal.)*
 
+![Tela de Cadastro de Professor](./docs/imagens/04-cadastro-professor.png)
+
 ---
 
 ## 3. Próximos Acessos, Troca de Senha e Saída
@@ -42,6 +46,8 @@ No primeiro acesso, será necessária a senha inicial padrão: **`sesisenaisp`**
 - **Para entrar novamente:** informe o **Login** que você cadastrou e a **sua senha pessoal**, depois clique em **Entrar no Ambiente**.
 - **Para alterar sua senha depois:** dentro do Ambiente dos Professores, clique em **Alterar Senha** no topo da tela.
 - **Para encerrar sua sessão:** clique em **Sair** (recomendado sempre que usar um computador compartilhado).
+
+![Tela de Login dos Professores](./docs/imagens/03-login-professores.png)
 
 ---
 
@@ -52,7 +58,7 @@ Na aba **Lembretes da Sala**, preencha o formulário **Novo Lembrete para a Sala
 1. **Título do Lembrete** *(obrigatório)*: título curto e claro (ex.: *Trazer caderno de Artes*, *Avaliação de Matemática*).
 2. **Mensagem para a Sala** *(obrigatório)*: recado que será exibido no painel (ex.: *Pegar os materiais ao chegar e guardar a garrafinha na mesa.*).
 3. **Professor(a)** *(opcional)*: já vem preenchido com o seu nome de exibição.
-4. **Sala / Turma** *(opcional)*: informe a turma, se desejar (ex.: *2º Ano A*).
+4. **Sala / Turma:** escolha onde o lembrete deve aparecer (**Todas as salas (1º e 2º Ano)**, **Somente 1º Ano** ou **Somente 2º Ano**).
 5. **Cor de Destaque**: escolha uma cor para a barra lateral e o título do lembrete.
 6. **Ativo**: mantenha marcada a opção *"Exibir imediatamente no painel da sala (Ativo)"*.
 7. Confira o resultado na **Pré-visualização no Painel da TV** e clique em **Publicar Lembrete**.
@@ -63,6 +69,8 @@ Na aba **Lembretes da Sala**, preencha o formulário **Novo Lembrete para a Sala
 - **Ícone de Lixeira (Excluir):** remove definitivamente o lembrete.
 
 > **Na TV:** o painel busca novos lembretes automaticamente a cada **15 segundos** e alterna entre os lembretes ativos a cada **12 segundos** (sem precisar recarregar a página).
+
+![Aba Lembretes da Sala](./docs/imagens/05-aba-lembretes.png)
 
 ---
 
@@ -80,6 +88,8 @@ Na aba **Aulas dos Períodos**, os professores podem definir grades diferentes p
 
 > **Armazenamento local:** as aulas ficam gravadas no banco interno da escola (SQLite no servidor local), garantindo atualização rápida em até **15 segundos** na TV mesmo em momentos de oscilação da internet.
 
+![Aba Aulas dos Períodos](./docs/imagens/06-aba-aulas-periodos.png)
+
 ---
 
 ## 6. Como o Painel Funciona Automaticamente na TV
@@ -90,6 +100,8 @@ Na aba **Aulas dos Períodos**, os professores podem definir grades diferentes p
   - Das `09:30` às `12:29` → **Almoço**
   - A partir das `12:30` → **Café da Tarde**
 - **Relógio e Data:** sempre sincronizados no topo da tela, com relógio ampliado à direita para leitura à distância.
+
+![Painel Principal na TV](./docs/imagens/01-painel-principal.png)
 
 ---
 

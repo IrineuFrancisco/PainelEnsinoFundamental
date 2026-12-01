@@ -5,7 +5,7 @@ import AdminAvisos from './components/AdminAvisos';
 import CardapioEscolar from './components/CardapioEscolar';
 import PortalProfessores from './components/PortalProfessores';
 
-import { syncTimeWithServer, getSyncedDate, formatDateExtenso, formatTimeBR, getDiaSemanaChave, getBrasiliaTimeParts } from './utils/timeSync';
+import { syncTimeWithServer, getSyncedDate, formatDateExtenso, formatTimeBR, formatTimeHMBR, getDiaSemanaChave, getBrasiliaTimeParts } from './utils/timeSync';
 import { loadPanelData, playChimeWithFadeIn, playAlertAudio, stopAlertAudio } from './utils/mediaHelpers';
 import { fetchCardapioSupabase, fetchAvisosSupabase, fetchLembretesSalaSupabase } from './utils/supabaseClient';
 import { fetchAulasLocal } from './utils/aulasApi';
@@ -418,20 +418,22 @@ export default function App() {
     setIsAlertMenuOpen(false);
   };
 
-  // 4. Tick 1s + check event boundary at :00 seconds + Cardápio routines (07:10, 08:00, 11:00) + 03:00 AM reload
+  // 4. Tick 1s + check event boundary at :00 seconds + Cardápio routines (07:10, 08:00, 11:00) + 03:00 AM reload (UTC-3 fixo, sem horário de verão)
   useEffect(() => {
     const timer = setInterval(() => {
       const now = getSyncedDate();
       setSyncedDate(now);
 
-      // Memory flush & clean reload at 03:00 AM for long-running Smart TVs
-      if (now.getHours() === 3 && now.getMinutes() === 0 && now.getSeconds() === 0) {
+      const brNow = getBrasiliaTimeParts(now);
+
+      // Memory flush & clean reload at 03:00 AM (Brasília UTC-3) for long-running Smart TVs
+      if (brNow.hours === 3 && brNow.minutes === 0 && brNow.seconds === 0) {
         window.location.reload();
         return;
       }
 
-      if (now.getSeconds() === 0) {
-        const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      if (brNow.seconds === 0) {
+        const hm = `${String(brNow.hours).padStart(2, '0')}:${String(brNow.minutes).padStart(2, '0')}`;
 
         // Rotinas de atualização do Cardápio via Supabase às 7:10, 8:00 e 11:00
         if (hm === '07:10' || hm === '08:00' || hm === '11:00') {
@@ -447,7 +449,7 @@ export default function App() {
         }
 
         let matchedAlert = null;
-        const isWednesday = now.getDay() === 3;
+        const isWednesday = brNow.dayOfWeek === 3;
 
         if (hm === '07:00') {
           matchedAlert = getAlertDetails('entrada', 'BOM DIA!', '7:00');
@@ -694,7 +696,7 @@ export default function App() {
 
             <div className="clock-pill-standalone" aria-label="Relógio atual">
               <span className="clock-standalone-text">
-                {`${String(syncedDate.getHours()).padStart(2, '0')}:${String(syncedDate.getMinutes()).padStart(2, '0')}`}
+                {formatTimeHMBR(syncedDate)}
               </span>
             </div>
           </div>
