@@ -16,7 +16,8 @@ import {
   Lock,
   KeyRound,
   LogOut,
-  User
+  User,
+  UserPlus
 } from 'lucide-react';
 import {
   fetchLembretesSalaSupabase,
@@ -24,7 +25,8 @@ import {
   updateLembreteSalaSupabase,
   deleteLembreteSalaSupabase,
   loginProfessorSupabase,
-  alterarSenhaProfessorSupabase
+  alterarSenhaProfessorSupabase,
+  cadastrarProfessorSupabase
 } from '../utils/supabaseClient';
 import './PortalProfessores.css';
 
@@ -66,11 +68,20 @@ function saveSession(user) {
 export default function PortalProfessores({ onBackToPanel, onLembretesUpdated }) {
   // Estados de autenticação e troca de senha
   const [authUser, setAuthUser] = useState(loadSavedSession);
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
   const [loginInput, setLoginInput] = useState('');
   const [senhaInput, setSenhaInput] = useState('');
   const [showSenhaLogin, setShowSenhaLogin] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
+
+  // Estados de cadastro de professor
+  const [cadLogin, setCadLogin] = useState('');
+  const [cadNome, setCadNome] = useState('');
+  const [cadSenhaInicial, setCadSenhaInicial] = useState('');
+  const [cadNovaSenha, setCadNovaSenha] = useState('');
+  const [cadConfirmarSenha, setCadConfirmarSenha] = useState('');
+  const [showCadSenhas, setShowCadSenhas] = useState(false);
 
   // Estados de troca de senha
   const [isChangingPassword, setIsChangingPassword] = useState(false);
@@ -182,6 +193,57 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
     setSenhaInput('');
     setNomeExibicao(user.nome || user.login);
     setForm((prev) => ({ ...prev, professor: user.nome || user.login }));
+  };
+
+  const handleRegisterSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+
+    if (cadNovaSenha.length < 6) {
+      setAuthError('A nova senha deve ter pelo menos 6 caracteres.');
+      return;
+    }
+    if (cadNovaSenha !== cadConfirmarSenha) {
+      setAuthError('A confirmação da nova senha não confere.');
+      return;
+    }
+
+    setAuthLoading(true);
+    const res = await cadastrarProfessorSupabase({
+      login: cadLogin,
+      nome: cadNome,
+      senhaInicial: cadSenhaInicial,
+      novaSenha: cadNovaSenha
+    });
+    setAuthLoading(false);
+
+    if (!res.success) {
+      const missingTable =
+        String(res.error || '').includes('does not exist') ||
+        String(res.error || '').includes('Could not find the table') ||
+        String(res.error || '').includes('professores_acesso');
+      setAuthError(
+        missingTable
+          ? 'A tabela "professores_acesso" ainda não foi criada no Supabase. Execute o script supabase_lembretes_schema.sql no SQL Editor do Supabase.'
+          : res.error
+      );
+      return;
+    }
+
+    const user = res.professor;
+    setAuthUser(user);
+    saveSession(user);
+    setAuthMode('login');
+    setCadLogin('');
+    setCadNome('');
+    setCadSenhaInicial('');
+    setCadNovaSenha('');
+    setCadConfirmarSenha('');
+    setForm((prev) => ({ ...prev, professor: user.nome || user.login }));
+    setFeedback({
+      type: 'success',
+      text: 'Cadastro concluído com sucesso! Você já pode publicar lembretes da sala.'
+    });
   };
 
   const handlePasswordChangeSubmit = async (e) => {
@@ -375,9 +437,140 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
   };
 
   // =========================================================================
-  // TELA 1: LOGIN DO PROFESSOR
+  // TELA 1: LOGIN / CADASTRO DO PROFESSOR
   // =========================================================================
   if (!authUser) {
+    if (authMode === 'register') {
+      return (
+        <div className="portal-prof-page portal-auth-wrapper">
+          <div className="portal-auth-card">
+            <div className="portal-auth-head">
+              <div className="portal-prof-icon-badge" style={{ background: '#0284C7' }}>
+                <UserPlus size={26} />
+              </div>
+              <div>
+                <h1 className="portal-prof-title">Cadastro de Professor</h1>
+                <p className="portal-prof-subtitle">
+                  Crie seu acesso pessoal para gerenciar os lembretes da sala.
+                </p>
+              </div>
+            </div>
+
+            {authError && (
+              <div className="portal-feedback error portal-feedback-inline">
+                <AlertCircle size={18} />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleRegisterSubmit} className="portal-form">
+              <div className="portal-field">
+                <label htmlFor="cad-login">Login *</label>
+                <input
+                  id="cad-login"
+                  type="text"
+                  placeholder="Ex: prof.ana"
+                  value={cadLogin}
+                  onChange={(e) => setCadLogin(e.target.value)}
+                  autoComplete="username"
+                  autoFocus
+                  required
+                />
+              </div>
+
+              <div className="portal-field">
+                <label htmlFor="cad-nome">Nome de Exibição</label>
+                <input
+                  id="cad-nome"
+                  type="text"
+                  placeholder="Ex: Prof.ª Ana Paula"
+                  value={cadNome}
+                  onChange={(e) => setCadNome(e.target.value)}
+                  maxLength={60}
+                />
+              </div>
+
+              <div className="portal-field">
+                <label htmlFor="cad-senha-inicial">Senha Inicial *</label>
+                <div className="portal-password-input-wrap">
+                  <input
+                    id="cad-senha-inicial"
+                    type={showCadSenhas ? 'text' : 'password'}
+                    placeholder="Digite a senha inicial"
+                    value={cadSenhaInicial}
+                    onChange={(e) => setCadSenhaInicial(e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="portal-password-toggle"
+                    onClick={() => setShowCadSenhas((prev) => !prev)}
+                    aria-label={showCadSenhas ? 'Ocultar senhas' : 'Mostrar senhas'}
+                  >
+                    {showCadSenhas ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="portal-field">
+                <label htmlFor="cad-nova-senha">Nova Senha Pessoal * (mínimo 6 caracteres)</label>
+                <input
+                  id="cad-nova-senha"
+                  type={showCadSenhas ? 'text' : 'password'}
+                  placeholder="Crie sua nova senha"
+                  value={cadNovaSenha}
+                  onChange={(e) => setCadNovaSenha(e.target.value)}
+                  autoComplete="new-password"
+                  minLength={6}
+                  required
+                />
+              </div>
+
+              <div className="portal-field">
+                <label htmlFor="cad-confirmar-senha">Confirmar Nova Senha *</label>
+                <input
+                  id="cad-confirmar-senha"
+                  type={showCadSenhas ? 'text' : 'password'}
+                  placeholder="Repita a nova senha"
+                  value={cadConfirmarSenha}
+                  onChange={(e) => setCadConfirmarSenha(e.target.value)}
+                  autoComplete="new-password"
+                  minLength={6}
+                  required
+                />
+              </div>
+
+              <button type="submit" className="portal-submit-btn" disabled={authLoading}>
+                {authLoading ? (
+                  <>
+                    <Loader2 size={18} className="portal-spin" />
+                    Cadastrando...
+                  </>
+                ) : (
+                  <>
+                    <UserPlus size={18} />
+                    Concluir Cadastro
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                className="portal-btn portal-btn-secondary portal-btn-full"
+                onClick={() => {
+                  setAuthError('');
+                  setAuthMode('login');
+                }}
+              >
+                <ArrowLeft size={18} />
+                Voltar ao Login
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="portal-prof-page portal-auth-wrapper">
         <div className="portal-auth-card">
@@ -393,13 +586,6 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
             </div>
           </div>
 
-          <div className="portal-auth-hint">
-            <KeyRound size={18} />
-            <span>
-              <strong>Primeiro acesso:</strong> digite seu login (ex.: <code>prof.ana</code>) e a senha inicial <code>sesisenaisp</code>. Após entrar, você cadastrará sua senha pessoal.
-            </span>
-          </div>
-
           {authError && (
             <div className="portal-feedback error portal-feedback-inline">
               <AlertCircle size={18} />
@@ -413,7 +599,7 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
               <input
                 id="login-professor"
                 type="text"
-                placeholder="Ex: prof.ana"
+                placeholder="Digite seu login"
                 value={loginInput}
                 onChange={(e) => setLoginInput(e.target.value)}
                 autoComplete="username"
@@ -457,6 +643,18 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
                   Entrar no Ambiente
                 </>
               )}
+            </button>
+
+            <button
+              type="button"
+              className="portal-btn portal-btn-register portal-btn-full"
+              onClick={() => {
+                setAuthError('');
+                setAuthMode('register');
+              }}
+            >
+              <UserPlus size={18} />
+              Cadastrar
             </button>
 
             <button

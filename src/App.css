@@ -8,12 +8,30 @@
   gap: 24px;
 }
 
-/* SESI Logo Block matching reference image */
+/* SESI Logo Block with discreet hidden service menu */
 .sesi-logo-block {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  position: relative;
+}
+
+.sesi-logo-trigger {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+}
+
+.sesi-logo-trigger:focus-visible {
+  outline: 2px solid #0284C7;
+  outline-offset: 3px;
 }
 
 .sesi-logo-img {
@@ -24,24 +42,66 @@
   display: block;
 }
 
+.sesi-service-menu {
+  left: 0;
+  right: auto;
+  top: 66px;
+  min-width: 290px;
+}
+
+.sesi-service-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
 .header-pill-container {
   display: flex;
   align-items: center;
   flex: 1;
   position: relative;
-  gap: 12px;
+  gap: 16px;
 }
 
-/* Right Pill Capsule for Date and Time - Elongated across top */
+/* Center Pill Capsule for Date */
 .date-time-pill {
   flex: 1;
   background-color: var(--color-pill-bg);
   border-radius: 50px;
-  padding: 12px 42px;
+  padding: 12px 36px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.date-only-pill {
+  justify-content: center;
+}
+
+/* Separate larger clock pill on the right */
+.clock-pill-standalone {
+  background-color: var(--color-pill-bg);
+  border-radius: 50px;
+  padding: 12px 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
+  border: 2px solid rgba(2, 132, 199, 0.22);
+}
+
+.clock-standalone-text {
+  font-family: var(--font-momo);
+  font-weight: 900;
+  font-size: 2.85rem;
+  line-height: 1;
+  color: #000000;
+  letter-spacing: 1.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .date-pill-text {

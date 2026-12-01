@@ -94,6 +94,11 @@
   color: #1E293B;
 }
 
+.portal-btn-register {
+  background: #0284C7;
+  color: #FFFFFF;
+}
+
 .portal-feedback {
   max-width: 1200px;
   margin: 0 auto 18px;

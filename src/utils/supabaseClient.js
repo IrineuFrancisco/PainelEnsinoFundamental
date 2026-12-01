@@ -778,3 +778,80 @@ export async function alterarSenhaProfessorSupabase({ login, novaSenha, nome }) 
     };
   }
 }
+
+/**
+ * Cadastra um novo professor validando a senha inicial padrão ('sesisenaisp')
+ * e já registrando sua senha pessoal definitiva.
+ */
+export async function cadastrarProfessorSupabase({ login, nome = '', senhaInicial, novaSenha }) {
+  const loginNorm = normalizeLogin(login);
+  const senhaInicialStr = String(senhaInicial || '');
+  const novaSenhaStr = String(novaSenha || '');
+
+  if (!loginNorm) {
+    return { success: false, error: 'Informe um login para o cadastro.' };
+  }
+  if (senhaInicialStr !== SENHA_INICIAL_PROFESSOR) {
+    return { success: false, error: 'Senha inicial de autorização incorreta.' };
+  }
+  if (novaSenhaStr.length < 6) {
+    return { success: false, error: 'A nova senha deve ter pelo menos 6 caracteres.' };
+  }
+  if (novaSenhaStr === SENHA_INICIAL_PROFESSOR) {
+    return {
+      success: false,
+      error: 'A nova senha pessoal deve ser diferente da senha inicial.'
+    };
+  }
+
+  try {
+    const { data: existing, error: checkError } = await supabase
+      .from('professores_acesso')
+      .select('id')
+      .eq('login', loginNorm)
+      .maybeSingle();
+
+    if (checkError) {
+      throw checkError;
+    }
+
+    if (existing) {
+      return {
+        success: false,
+        error: 'Este login já está cadastrado. Volte e faça login normalmente.'
+      };
+    }
+
+    const novaSenhaHash = await hashSenhaProfessor(novaSenhaStr);
+    const { data: created, error: insertError } = await supabase
+      .from('professores_acesso')
+      .insert({
+        login: loginNorm,
+        nome: String(nome || '').trim() || String(login || '').trim(),
+        senha_hash: novaSenhaHash,
+        precisa_trocar_senha: false
+      })
+      .select()
+      .single();
+
+    if (insertError) {
+      throw insertError;
+    }
+
+    return {
+      success: true,
+      professor: {
+        id: created.id,
+        login: created.login,
+        nome: created.nome || created.login,
+        precisaTrocarSenha: false
+      }
+    };
+  } catch (err) {
+    console.error('[Supabase Auth] Erro ao cadastrar professor:', err);
+    return {
+      success: false,
+      error: err?.message || 'Não foi possível concluir o cadastro no Supabase.'
+    };
+  }
+}

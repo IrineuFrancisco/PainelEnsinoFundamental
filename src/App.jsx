@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Header from './components/Header';
 import ModalSenhaAdmin from './components/ModalSenhaAdmin';
 import AdminAvisos from './components/AdminAvisos';
@@ -134,6 +134,7 @@ export default function App() {
   const [isModalSenhaOpen, setIsModalSenhaOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isAlertMenuOpen, setIsAlertMenuOpen] = useState(false);
+  const logoMenuRef = useRef(null);
   const [currentAlert, setCurrentAlert] = useState(null);
   const [avisoIndex, setAvisoIndex] = useState(0);
   const [currentView, setCurrentView] = useState('principal'); // 'principal' | 'leitura'
@@ -407,6 +408,18 @@ export default function App() {
     return () => clearInterval(timer);
   }, [panelData]);
 
+  // Fecha o menu oculto do logo SESI ao clicar fora
+  useEffect(() => {
+    if (!isAlertMenuOpen) return;
+    const handleClickOutside = (event) => {
+      if (logoMenuRef.current && !logoMenuRef.current.contains(event.target)) {
+        setIsAlertMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isAlertMenuOpen]);
+
   // Auto close alert overlay after 30 seconds
   useEffect(() => {
     if (currentAlert) {
@@ -465,66 +478,46 @@ export default function App() {
   return (
     <div className="tv-frame-container">
       <div className="tv-canvas">
-        {/* Top Header Row matching Tela principal.png */}
+        {/* Top Header Row */}
         <header className="header-row">
-          <div className="sesi-logo-block">
-            <img src="./images/Sesi-SP.jpg" alt="Logo SESI" className="sesi-logo-img" />
-          </div>
+          <div className="sesi-logo-block" ref={logoMenuRef}>
+            <button
+              type="button"
+              className="sesi-logo-trigger"
+              onClick={() => setIsAlertMenuOpen((prev) => !prev)}
+              aria-label="Abrir menu de serviços do painel"
+              aria-expanded={isAlertMenuOpen}
+            >
+              <img src="./images/Sesi-SP.jpg" alt="Logo SESI" className="sesi-logo-img" />
+            </button>
 
-          <div className="header-pill-container">
-            <div className="date-time-pill">
-              <span className="date-pill-text">
-                {formatDateExtenso(syncedDate)}
-              </span>
-              <span className="time-pill-text">
-                {`${syncedDate.getHours()}:${String(syncedDate.getMinutes()).padStart(2, '0')}`}
-              </span>
-            </div>
-
-            <div className="header-actions">
-              <button
-                className="action-btn-circle"
-                title="Ambiente dos Professores — Inserir Lembretes da Sala"
-                onClick={abrirPortalProfessores}
-              >
-                <NotebookPen size={20} />
-              </button>
-              <button
-                className="action-btn-circle"
-                title={currentView === 'principal' ? 'Mudar para Treino de Leitura (Alternância de 30min)' : 'Voltar para Painel Principal'}
-                onClick={() => setCurrentView((prev) => (prev === 'principal' ? 'leitura' : 'principal'))}
-                style={currentView === 'leitura' ? { background: '#EBD9FF', color: '#6B21A8' } : {}}
-              >
-                <BookOpen size={20} />
-              </button>
-              <button
-                className="action-btn-circle"
-                title="Testar Alertas de Horários"
-                onClick={() => setIsAlertMenuOpen(!isAlertMenuOpen)}
-              >
-                <Bell size={20} />
-              </button>
-              <button
-                className="action-btn-circle"
-                title="Abrir Gerenciador Administrativo"
-                onClick={() => setIsModalSenhaOpen(true)}
-              >
-                <Settings size={20} />
-              </button>
-            </div>
-
-            {/* Floating Quick Alert Menu */}
+            {/* Menu de serviços escondido no logo do SESI */}
             {isAlertMenuOpen && (
-              <div className="alert-dropdown-menu">
-                <div className="dropdown-title">Ações e Telas</div>
-                <button 
+              <div className="alert-dropdown-menu sesi-service-menu">
+                <div className="dropdown-title">Serviços e Telas</div>
+                <button
+                  onClick={abrirPortalProfessores}
+                  style={{ background: '#E0F2FE', color: '#0369A1', fontWeight: 800 }}
+                >
+                  <NotebookPen size={16} /> Ambiente dos Professores
+                </button>
+                <button
                   onClick={() => {
                     setCurrentView((prev) => (prev === 'principal' ? 'leitura' : 'principal'));
                     setIsAlertMenuOpen(false);
                   }}
                   style={{ background: '#F3E8FF', color: '#6B21A8', fontWeight: 800 }}
                 >
-                  📖 {currentView === 'principal' ? 'Exibir Treino de Leitura' : 'Exibir Painel Principal'}
+                  <BookOpen size={16} /> {currentView === 'principal' ? 'Exibir Treino de Leitura' : 'Exibir Painel Principal'}
+                </button>
+                <button
+                  onClick={() => {
+                    setIsAlertMenuOpen(false);
+                    setIsModalSenhaOpen(true);
+                  }}
+                  style={{ background: '#F1F5F9', color: '#1E293B', fontWeight: 800 }}
+                >
+                  <Settings size={16} /> Gerenciador Administrativo
                 </button>
 
                 <div className="dropdown-title" style={{ marginTop: 4 }}>Testar Alertas Programados</div>
@@ -554,6 +547,20 @@ export default function App() {
                 </button>
               </div>
             )}
+          </div>
+
+          <div className="header-pill-container">
+            <div className="date-time-pill date-only-pill">
+              <span className="date-pill-text">
+                {formatDateExtenso(syncedDate)}
+              </span>
+            </div>
+
+            <div className="clock-pill-standalone" aria-label="Relógio atual">
+              <span className="clock-standalone-text">
+                {`${String(syncedDate.getHours()).padStart(2, '0')}:${String(syncedDate.getMinutes()).padStart(2, '0')}`}
+              </span>
+            </div>
           </div>
         </header>
 
