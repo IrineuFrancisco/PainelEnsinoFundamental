@@ -21,11 +21,20 @@
     <!-- Diagnóstico visual de erro para Fully Kiosk / Smart TV -->
     <script>
       window.onerror = function(msg, url, lineNo, columnNo, error) {
+        var msgStr = String(msg || '');
+        var urlStr = String(url || '');
+        // Ignora o teste intencional do @vitejs/plugin-legacy para navegadores antigos de Smart TV
+        if (
+          msgStr.indexOf('import.meta') !== -1 ||
+          urlStr.indexOf('data:text/javascript') === 0
+        ) {
+          return true;
+        }
         console.error('TV Erro:', msg, 'em', url, 'linha:', lineNo);
         var errDiv = document.getElementById('tv-error-display');
         if (errDiv) {
           errDiv.style.display = 'block';
-          errDiv.innerHTML = '<b>⚠️ Erro de execução na TV:</b><br/>' + msg + '<br/><small>' + (url || '') + ':' + lineNo + '</small>';
+          errDiv.innerHTML = '<b>⚠️ Erro de execução na TV:</b><br/>' + msg + '<br/><small>' + urlStr + ':' + lineNo + '</small>';
         }
         return false;
       };

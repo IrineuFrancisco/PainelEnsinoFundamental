@@ -72,3 +72,25 @@ html, body, #root {
   font-weight: 800;
   letter-spacing: 0.5px;
 }
+
+@media (max-height: 820px), (max-width: 1280px) {
+  .tv-frame-container {
+    padding: 10px;
+  }
+
+  .tv-canvas {
+    padding: 14px 20px;
+    border-radius: 20px;
+  }
+}
+
+@media (max-height: 640px), (max-width: 1024px) {
+  .tv-frame-container {
+    padding: 8px;
+  }
+
+  .tv-canvas {
+    padding: 10px 16px;
+    border-radius: 16px;
+  }
+}
