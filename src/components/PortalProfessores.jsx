@@ -80,7 +80,13 @@ function saveSession(user) {
   }
 }
 
-export default function PortalProfessores({ onBackToPanel, onLembretesUpdated, onAulasUpdated }) {
+export default function PortalProfessores({
+  salaInicial = '1',
+  onBackToPanel,
+  onLembretesUpdated,
+  onAulasUpdated
+}) {
+  const salaPadrao = salaInicial === '2' ? '2' : '1';
   // Aba ativa do portal ('lembretes' | 'aulas')
   const [activeTab, setActiveTab] = useState('lembretes');
 
@@ -132,8 +138,10 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated, o
   const [aulaSaving, setAulaSaving] = useState(false);
   const [aulaBusyId, setAulaBusyId] = useState(null);
   const [editingAulaId, setEditingAulaId] = useState(null);
+  const [salaListaFiltro, setSalaListaFiltro] = useState(salaPadrao);
   const [periodoListaFiltro, setPeriodoListaFiltro] = useState('manha');
   const [aulaForm, setAulaForm] = useState({
+    sala: salaPadrao,
     periodo: 'manha',
     ordem: 1,
     materia: 'portugues',
@@ -487,10 +495,11 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated, o
   // =========================================================================
   // HANDLERS DAS AULAS DOS PERÍODOS
   // =========================================================================
-  const resetAulaForm = (periodoAlvo = aulaForm.periodo) => {
-    const qtdNoPeriodo = aulas.filter((a) => a.periodo === periodoAlvo).length;
+  const resetAulaForm = (periodoAlvo = aulaForm.periodo, salaAlvo = aulaForm.sala) => {
+    const qtdNoPeriodo = aulas.filter((a) => a.sala === salaAlvo && a.periodo === periodoAlvo).length;
     setEditingAulaId(null);
     setAulaForm({
+      sala: salaAlvo,
       periodo: periodoAlvo,
       ordem: qtdNoPeriodo + 1,
       materia: 'portugues',
@@ -520,6 +529,7 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated, o
     let res;
     if (editingAulaId) {
       res = await updateAulaLocal(editingAulaId, {
+        sala: aulaForm.sala,
         periodo: aulaForm.periodo,
         ordem: Number(aulaForm.ordem) || 1,
         materia: aulaForm.materia,
@@ -540,15 +550,17 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated, o
 
     if (res.success) {
       const periodoSalvo = aulaForm.periodo;
+      const salaSalva = aulaForm.sala;
+      setSalaListaFiltro(salaSalva);
       setPeriodoListaFiltro(periodoSalvo);
       setFeedback({
         type: 'success',
         text: editingAulaId
           ? 'Aula atualizada no banco local (SQLite) com sucesso!'
-          : `Aula adicionada ao período da ${periodoSalvo === 'tarde' ? 'Tarde' : 'Manhã'}!`
+          : `Aula adicionada ao ${salaSalva === '2' ? '2º Ano' : '1º Ano'} (${periodoSalvo === 'tarde' ? 'Tarde' : 'Manhã'})!`
       });
       await carregarAulas(false);
-      resetAulaForm(periodoSalvo);
+      resetAulaForm(periodoSalvo, salaSalva);
     } else {
       setFeedback({
         type: 'error',
@@ -560,6 +572,7 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated, o
   const handleEditAula = (item) => {
     setEditingAulaId(item.id);
     setAulaForm({
+      sala: item.sala === '2' ? '2' : '1',
       periodo: item.periodo || 'manha',
       ordem: item.ordem || 1,
       materia: item.materia || 'portugues',
@@ -995,9 +1008,10 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated, o
   // TELA 3: AMBIENTE DE GERENCIAMENTO (LEMBRETES E AULAS DOS PERÍODOS)
   // =========================================================================
   const ativosCount = lembretes.filter((l) => l.ativo).length;
-  const aulasManhaCount = aulas.filter((a) => a.periodo === 'manha').length;
-  const aulasTardeCount = aulas.filter((a) => a.periodo === 'tarde').length;
-  const aulasFiltradas = aulas.filter((a) => a.periodo === periodoListaFiltro);
+  const aulasDaSala = aulas.filter((a) => (a.sala === '2' ? '2' : '1') === salaListaFiltro);
+  const aulasManhaCount = aulasDaSala.filter((a) => a.periodo === 'manha').length;
+  const aulasTardeCount = aulasDaSala.filter((a) => a.periodo === 'tarde').length;
+  const aulasFiltradas = aulasDaSala.filter((a) => a.periodo === periodoListaFiltro);
   const materiaPreview = getMateriaInfo(aulaForm.materia || aulaForm.disciplina);
 
   return (
@@ -1151,15 +1165,17 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated, o
               </div>
 
               <div className="portal-field">
-                <label htmlFor="prof-sala">Sala / Turma (opcional)</label>
-                <input
+                <label htmlFor="prof-sala">Sala / Turma</label>
+                <select
                   id="prof-sala"
-                  type="text"
-                  placeholder="Ex: 2º Ano A"
                   value={form.sala}
                   onChange={(e) => setForm({ ...form, sala: e.target.value })}
-                  maxLength={40}
-                />
+                  className="portal-select"
+                >
+                  <option value="">Todas as salas (1º e 2º Ano)</option>
+                  <option value="1º Ano">Somente 1º Ano</option>
+                  <option value="2º Ano">Somente 2º Ano</option>
+                </select>
               </div>
             </div>
 
@@ -1338,6 +1354,32 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated, o
 
           <form onSubmit={handleAulaSubmit} className="portal-form">
             <div className="portal-field">
+              <label>Sala *</label>
+              <div className="portal-periodo-toggle">
+                <button
+                  type="button"
+                  className={`portal-periodo-btn ${aulaForm.sala === '1' ? 'active-sala' : ''}`}
+                  onClick={() => {
+                    setAulaForm((prev) => ({ ...prev, sala: '1' }));
+                    setSalaListaFiltro('1');
+                  }}
+                >
+                  🏫 1º Ano
+                </button>
+                <button
+                  type="button"
+                  className={`portal-periodo-btn ${aulaForm.sala === '2' ? 'active-sala' : ''}`}
+                  onClick={() => {
+                    setAulaForm((prev) => ({ ...prev, sala: '2' }));
+                    setSalaListaFiltro('2');
+                  }}
+                >
+                  🏫 2º Ano
+                </button>
+              </div>
+            </div>
+
+            <div className="portal-field">
               <label>Período *</label>
               <div className="portal-periodo-toggle">
                 <button
@@ -1492,26 +1534,43 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated, o
           </div>
         </section>
 
-        {/* Lista de Aulas Cadastradas por Período */}
+        {/* Lista de Aulas Cadastradas por Sala e Período */}
         <section className="portal-card">
-          <div className="portal-card-head">
-            <h2>Aulas Cadastradas</h2>
+          <div className="portal-card-head" style={{ flexWrap: 'wrap' }}>
+            <h2>Aulas — {salaListaFiltro === '2' ? '2º Ano' : '1º Ano'}</h2>
             <div className="portal-periodo-filter">
               <button
                 type="button"
-                className={`portal-filter-pill ${periodoListaFiltro === 'manha' ? 'active' : ''}`}
-                onClick={() => setPeriodoListaFiltro('manha')}
+                className={`portal-filter-pill ${salaListaFiltro === '1' ? 'active' : ''}`}
+                onClick={() => setSalaListaFiltro('1')}
               >
-                ☀️ Manhã ({aulasManhaCount})
+                🏫 1º Ano
               </button>
               <button
                 type="button"
-                className={`portal-filter-pill ${periodoListaFiltro === 'tarde' ? 'active' : ''}`}
-                onClick={() => setPeriodoListaFiltro('tarde')}
+                className={`portal-filter-pill ${salaListaFiltro === '2' ? 'active' : ''}`}
+                onClick={() => setSalaListaFiltro('2')}
               >
-                🌤️ Tarde ({aulasTardeCount})
+                🏫 2º Ano
               </button>
             </div>
+          </div>
+
+          <div className="portal-periodo-filter" style={{ marginBottom: 14 }}>
+            <button
+              type="button"
+              className={`portal-filter-pill ${periodoListaFiltro === 'manha' ? 'active' : ''}`}
+              onClick={() => setPeriodoListaFiltro('manha')}
+            >
+              ☀️ Manhã ({aulasManhaCount})
+            </button>
+            <button
+              type="button"
+              className={`portal-filter-pill ${periodoListaFiltro === 'tarde' ? 'active' : ''}`}
+              onClick={() => setPeriodoListaFiltro('tarde')}
+            >
+              🌤️ Tarde ({aulasTardeCount})
+            </button>
           </div>
 
           {aulasLoading ? (

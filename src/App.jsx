@@ -126,6 +126,44 @@ function checkIsPortalProfessoresUrl() {
 
 const TV_DESIGN_WIDTH = 1440;
 const TV_DESIGN_HEIGHT = 810;
+const SALA_STORAGE_KEY = 'painel_sala_atual_v1';
+
+function detectInitialSala() {
+  if (typeof window === 'undefined') return '1';
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const salaParam = (params.get('sala') || '').trim().toLowerCase();
+    if (salaParam === '2' || salaParam.includes('2')) {
+      localStorage.setItem(SALA_STORAGE_KEY, '2');
+      return '2';
+    }
+    if (salaParam === '1' || salaParam.includes('1')) {
+      localStorage.setItem(SALA_STORAGE_KEY, '1');
+      return '1';
+    }
+    const saved = localStorage.getItem(SALA_STORAGE_KEY);
+    if (saved === '2') return '2';
+  } catch {
+    // ignore storage errors
+  }
+  return '1';
+}
+
+function lembretePertenceASala(lembrete, salaAtual) {
+  const s = String(lembrete?.sala || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+  if (!s || s.includes('todas') || s.includes('geral') || s.includes('fundamental')) {
+    return true;
+  }
+  const has1 = s.includes('1');
+  const has2 = s.includes('2');
+  if (has1 && !has2) return salaAtual === '1';
+  if (has2 && !has1) return salaAtual === '2';
+  return true;
+}
 
 function calcTvScale() {
   if (typeof window === 'undefined') return 1;
@@ -136,6 +174,7 @@ export default function App() {
   const [syncedDate, setSyncedDate] = useState(getSyncedDate());
   const [isSynced, setIsSynced] = useState(false);
   const [panelData, setPanelData] = useState(null);
+  const [salaAtual, setSalaAtual] = useState(detectInitialSala);
   const [lembretesSala, setLembretesSala] = useState([]);
   const [aulasPeriodo, setAulasPeriodo] = useState([]);
   const [tvScale, setTvScale] = useState(calcTvScale);
@@ -210,6 +249,20 @@ export default function App() {
     }
   };
 
+  const trocarSala = (novaSala) => {
+    const salaNorm = novaSala === '2' ? '2' : '1';
+    setSalaAtual(salaNorm);
+    setIsAlertMenuOpen(false);
+    try {
+      localStorage.setItem(SALA_STORAGE_KEY, salaNorm);
+      const url = new URL(window.location.href);
+      url.searchParams.set('sala', salaNorm);
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch {
+      // ignore
+    }
+  };
+
   const fecharPortalProfessores = async () => {
     setIsPortalProfessoresOpen(false);
     if (window.location.hash === '#professores' || window.location.hash === '#/professores') {
@@ -217,7 +270,7 @@ export default function App() {
     }
     const [resLembretes, resAulas] = await Promise.all([
       fetchLembretesSalaSupabase({ onlyActive: true }),
-      fetchAulasLocal({ onlyActive: true })
+      fetchAulasLocal({ sala: salaAtual, onlyActive: true })
     ]);
     if (resLembretes.success) {
       setLembretesSala(resLembretes.data);
@@ -227,14 +280,14 @@ export default function App() {
     }
   };
 
-  // Busca inicial e polling periódico (a cada 15s) dos lembretes (Supabase) e aulas dos períodos (SQLite local)
+  // Busca inicial e polling periódico (a cada 15s) dos lembretes (Supabase) e aulas da sala atual (SQLite local)
   useEffect(() => {
     let isMounted = true;
 
     async function syncSalaDados() {
       const [resLembretes, resAulas] = await Promise.all([
         fetchLembretesSalaSupabase({ onlyActive: true }),
-        fetchAulasLocal({ onlyActive: true })
+        fetchAulasLocal({ sala: salaAtual, onlyActive: true })
       ]);
       if (!isMounted) return;
       if (resLembretes.success) {
@@ -252,7 +305,7 @@ export default function App() {
       isMounted = false;
       clearInterval(interval);
     };
-  }, []);
+  }, [salaAtual]);
 
   // Rotação dos avisos/lembretes ativos a cada 12 segundos no card Lembrete
   useEffect(() => {
@@ -469,9 +522,12 @@ export default function App() {
   if (isPortalProfessoresOpen) {
     return (
       <PortalProfessores
+        salaInicial={salaAtual}
         onBackToPanel={fecharPortalProfessores}
         onLembretesUpdated={setLembretesSala}
-        onAulasUpdated={setAulasPeriodo}
+        onAulasUpdated={(todasAulas) => {
+          setAulasPeriodo((todasAulas || []).filter((a) => (a.sala === '2' ? '2' : '1') === salaAtual));
+        }}
       />
     );
   }
@@ -493,9 +549,10 @@ export default function App() {
   }
 
   const diaChave = getDiaSemanaChave(syncedDate);
+  const lembretesDaSalaAtual = lembretesSala.filter((item) => lembretePertenceASala(item, salaAtual));
   const activeAvisos =
-    lembretesSala.length > 0
-      ? lembretesSala
+    lembretesDaSalaAtual.length > 0
+      ? lembretesDaSalaAtual
       : (panelData.avisos || []).filter((a) => a.ativo !== false);
   const currentAviso = activeAvisos.length > 0 ? activeAvisos[avisoIndex % activeAvisos.length] : null;
 
@@ -547,7 +604,33 @@ export default function App() {
             {/* Menu de serviços escondido no logo do SESI */}
             {isAlertMenuOpen && (
               <div className="alert-dropdown-menu sesi-service-menu">
-                <div className="dropdown-title">Serviços e Telas</div>
+                <div className="dropdown-title">Sala desta TV</div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                  <button
+                    onClick={() => trocarSala('1')}
+                    style={{
+                      background: salaAtual === '1' ? '#0284C7' : '#F1F5F9',
+                      color: salaAtual === '1' ? '#FFFFFF' : '#1E293B',
+                      fontWeight: 800,
+                      justifyContent: 'center'
+                    }}
+                  >
+                    🏫 1º Ano
+                  </button>
+                  <button
+                    onClick={() => trocarSala('2')}
+                    style={{
+                      background: salaAtual === '2' ? '#0284C7' : '#F1F5F9',
+                      color: salaAtual === '2' ? '#FFFFFF' : '#1E293B',
+                      fontWeight: 800,
+                      justifyContent: 'center'
+                    }}
+                  >
+                    🏫 2º Ano
+                  </button>
+                </div>
+
+                <div className="dropdown-title" style={{ marginTop: 4 }}>Serviços e Telas</div>
                 <button
                   onClick={abrirPortalProfessores}
                   style={{ background: '#E0F2FE', color: '#0369A1', fontWeight: 800 }}
@@ -620,10 +703,10 @@ export default function App() {
         {/* Main View: Alternates every 30 minutes between Principal and Treino de Leitura */}
         {currentView === 'principal' ? (
           <main className="principal-grid">
-          {/* Column 1: AULAS DA MANHÃ / TARDE (dinâmico via Supabase) */}
+          {/* Column 1: AULAS DA MANHÃ / TARDE (dinâmico por sala via SQLite) */}
           <section className="column-section">
             <h2 className="section-title">
-              {isTarde ? 'AULAS DA TARDE:' : 'AULAS DA MANHÃ:'}
+              {`${isTarde ? 'AULAS DA TARDE' : 'AULAS DA MANHÃ'} — ${salaAtual === '2' ? '2º ANO' : '1º ANO'}:`}
             </h2>
             <div className="aulas-stack">
               {aulasExibidas.map((aula, idx) => {

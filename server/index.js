@@ -47,10 +47,17 @@ function queryOne(sql, params = []) {
   return rows.length > 0 ? rows[0] : null;
 }
 
+function normalizeSala(value) {
+  const str = String(value || '').trim().toLowerCase();
+  if (str === '2' || str.includes('2')) return '2';
+  return '1';
+}
+
 function formatAulaRow(row) {
   if (!row) return null;
   return {
     id: Number(row.id),
+    sala: normalizeSala(row.sala),
     periodo: row.periodo === 'tarde' ? 'tarde' : 'manha',
     ordem: Number(row.ordem) || 1,
     materia: String(row.materia || 'portugues'),
@@ -78,6 +85,7 @@ async function initDatabase() {
   db.run(`
     CREATE TABLE IF NOT EXISTS aulas_periodo (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sala TEXT NOT NULL DEFAULT '1',
       periodo TEXT NOT NULL CHECK (periodo IN ('manha', 'tarde')),
       ordem INTEGER NOT NULL DEFAULT 1,
       materia TEXT NOT NULL,
@@ -90,9 +98,17 @@ async function initDatabase() {
     );
   `);
 
+  // Migração automática caso o aulas.db já existisse sem a coluna 'sala'
+  const columns = queryAll('PRAGMA table_info(aulas_periodo)');
+  const hasSalaCol = columns.some((c) => c.name === 'sala');
+  if (!hasSalaCol) {
+    db.run("ALTER TABLE aulas_periodo ADD COLUMN sala TEXT NOT NULL DEFAULT '1'");
+    persistDatabase();
+  }
+
   db.run(`
     CREATE INDEX IF NOT EXISTS idx_aulas_periodo_ordem
-      ON aulas_periodo (periodo, ativo, ordem, id);
+      ON aulas_periodo (sala, periodo, ativo, ordem, id);
   `);
 
   // Seed inicial somente quando o banco é criado pela primeira vez
@@ -100,18 +116,24 @@ async function initDatabase() {
     const countRow = queryOne('SELECT COUNT(*) AS total FROM aulas_periodo');
     if (!countRow || Number(countRow.total) === 0) {
       const defaults = [
-        ['manha', 1, 'portugues', 'PORTUGUÊS', '7:00 ÀS 7:50', 'pink'],
-        ['manha', 2, 'ciencias', 'CIÊNCIAS', '8:10 ÀS 9:00', 'green'],
-        ['manha', 3, 'matematica', 'MATEMÁTICA', '9:00 ÀS 9:50', 'yellow'],
-        ['tarde', 1, 'portugues', 'PORTUGUÊS', '13:00 ÀS 13:50', 'pink'],
-        ['tarde', 2, 'ciencias', 'CIÊNCIAS', '14:20 ÀS 15:10', 'green'],
-        ['tarde', 3, 'matematica', 'MATEMÁTICA', '15:10 ÀS 16:00', 'yellow']
+        ['1', 'manha', 1, 'portugues', 'PORTUGUÊS', '7:00 ÀS 7:50', 'pink'],
+        ['1', 'manha', 2, 'ciencias', 'CIÊNCIAS', '8:10 ÀS 9:00', 'green'],
+        ['1', 'manha', 3, 'matematica', 'MATEMÁTICA', '9:00 ÀS 9:50', 'yellow'],
+        ['1', 'tarde', 1, 'portugues', 'PORTUGUÊS', '13:00 ÀS 13:50', 'pink'],
+        ['1', 'tarde', 2, 'ciencias', 'CIÊNCIAS', '14:20 ÀS 15:10', 'green'],
+        ['1', 'tarde', 3, 'matematica', 'MATEMÁTICA', '15:10 ÀS 16:00', 'yellow'],
+        ['2', 'manha', 1, 'matematica', 'MATEMÁTICA', '7:00 ÀS 7:50', 'yellow'],
+        ['2', 'manha', 2, 'portugues', 'PORTUGUÊS', '8:10 ÀS 9:00', 'pink'],
+        ['2', 'manha', 3, 'historia', 'HISTÓRIA', '9:00 ÀS 9:50', 'orange'],
+        ['2', 'tarde', 1, 'geografia', 'GEOGRAFIA', '13:00 ÀS 13:50', 'blue'],
+        ['2', 'tarde', 2, 'artes', 'ARTES', '14:20 ÀS 15:10', 'purple'],
+        ['2', 'tarde', 3, 'ciencias', 'CIÊNCIAS', '15:10 ÀS 16:00', 'green']
       ];
-      for (const [periodo, ordem, materia, disciplina, horario, cor] of defaults) {
+      for (const [sala, periodo, ordem, materia, disciplina, horario, cor] of defaults) {
         db.run(
-          `INSERT INTO aulas_periodo (periodo, ordem, materia, disciplina, horario, cor, ativo)
-           VALUES (?, ?, ?, ?, ?, ?, 1)`,
-          [periodo, ordem, materia, disciplina, horario, cor]
+          `INSERT INTO aulas_periodo (sala, periodo, ordem, materia, disciplina, horario, cor, ativo)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+          [sala, periodo, ordem, materia, disciplina, horario, cor]
         );
       }
     }
@@ -182,12 +204,17 @@ async function handleRequest(req, res) {
 
     // GET /api/aulas
     if (req.method === 'GET' && pathname === '/api/aulas') {
+      const salaParam = parsedUrl.searchParams.get('sala');
       const periodo = parsedUrl.searchParams.get('periodo');
       const onlyActive = parsedUrl.searchParams.get('onlyActive') !== 'false';
 
       const conditions = [];
       const params = [];
 
+      if (salaParam) {
+        conditions.push('sala = ?');
+        params.push(normalizeSala(salaParam));
+      }
       if (periodo === 'manha' || periodo === 'tarde') {
         conditions.push('periodo = ?');
         params.push(periodo);
@@ -198,7 +225,7 @@ async function handleRequest(req, res) {
 
       const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
       const rows = queryAll(
-        `SELECT * FROM aulas_periodo ${where} ORDER BY ordem ASC, id ASC`,
+        `SELECT * FROM aulas_periodo ${where} ORDER BY sala ASC, ordem ASC, id ASC`,
         params
       );
 
@@ -212,6 +239,7 @@ async function handleRequest(req, res) {
     // POST /api/aulas
     if (req.method === 'POST' && pathname === '/api/aulas') {
       const body = await readJsonBody(req);
+      const sala = normalizeSala(body.sala);
       const periodo = body.periodo === 'tarde' ? 'tarde' : 'manha';
       const ordem = Math.max(1, Number(body.ordem) || 1);
       const materia = String(body.materia || 'portugues').trim();
@@ -227,9 +255,9 @@ async function handleRequest(req, res) {
 
       const now = new Date().toISOString();
       db.run(
-        `INSERT INTO aulas_periodo (periodo, ordem, materia, disciplina, horario, cor, ativo, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [periodo, ordem, materia, disciplina, horario, cor, ativo, now, now]
+        `INSERT INTO aulas_periodo (sala, periodo, ordem, materia, disciplina, horario, cor, ativo, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [sala, periodo, ordem, materia, disciplina, horario, cor, ativo, now, now]
       );
 
       const idRow = queryOne('SELECT last_insert_rowid() AS id');
@@ -255,6 +283,7 @@ async function handleRequest(req, res) {
 
       if (req.method === 'PATCH' || req.method === 'PUT') {
         const body = await readJsonBody(req);
+        const sala = body.sala !== undefined ? normalizeSala(body.sala) : normalizeSala(existing.sala);
         const periodo =
           body.periodo !== undefined
             ? body.periodo === 'tarde'
@@ -280,9 +309,9 @@ async function handleRequest(req, res) {
 
         db.run(
           `UPDATE aulas_periodo
-             SET periodo = ?, ordem = ?, materia = ?, disciplina = ?, horario = ?, cor = ?, ativo = ?, updated_at = ?
+             SET sala = ?, periodo = ?, ordem = ?, materia = ?, disciplina = ?, horario = ?, cor = ?, ativo = ?, updated_at = ?
            WHERE id = ?`,
-          [periodo, ordem, materia, disciplina, horario, cor, ativo, now, id]
+          [sala, periodo, ordem, materia, disciplina, horario, cor, ativo, now, id]
         );
 
         const updated = queryOne('SELECT * FROM aulas_periodo WHERE id = ?', [id]);

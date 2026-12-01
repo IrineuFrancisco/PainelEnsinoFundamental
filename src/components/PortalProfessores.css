@@ -704,6 +704,30 @@
   color: #92400E;
 }
 
+.portal-periodo-btn.active-sala {
+  background: #E0F2FE;
+  border-color: #0284C7;
+  color: #0369A1;
+}
+
+.portal-select {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1.5px solid #CBD5E1;
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: #0F172A;
+  background: #F8FAFC;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.portal-select:focus {
+  border-color: #0284C7;
+  background: #FFFFFF;
+}
+
 /* Grade de seleção visual das matérias do Fundamental 1 */
 .portal-materias-grid {
   display: grid;

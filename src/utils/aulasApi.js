@@ -4,14 +4,18 @@
  * e guarda cache em localStorage como resiliência caso o serviço reinicie.
  */
 
-const AULAS_CACHE_KEY = 'painel_aulas_sqlite_cache_v1';
+const AULAS_CACHE_PREFIX = 'painel_aulas_sqlite_cache_v2_';
 
 const API_BASE =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_AULAS_API_URL) || '/api/aulas';
 
-function readCachedAulas() {
+function getCacheKey(sala) {
+  return `${AULAS_CACHE_PREFIX}${sala || 'all'}`;
+}
+
+function readCachedAulas(sala) {
   try {
-    const raw = localStorage.getItem(AULAS_CACHE_KEY);
+    const raw = localStorage.getItem(getCacheKey(sala));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -20,9 +24,9 @@ function readCachedAulas() {
   }
 }
 
-function writeCachedAulas(list) {
+function writeCachedAulas(sala, list) {
   try {
-    localStorage.setItem(AULAS_CACHE_KEY, JSON.stringify(list));
+    localStorage.setItem(getCacheKey(sala), JSON.stringify(list));
   } catch {
     // ignore storage errors
   }
@@ -49,10 +53,13 @@ async function parseApiResponse(response) {
   return json || { success: true };
 }
 
-export async function fetchAulasLocal({ periodo = null, onlyActive = true } = {}) {
+export async function fetchAulasLocal({ sala = null, periodo = null, onlyActive = true } = {}) {
   try {
     const params = new URLSearchParams();
     params.set('onlyActive', onlyActive ? 'true' : 'false');
+    if (sala === '1' || sala === '2') {
+      params.set('sala', sala);
+    }
     if (periodo === 'manha' || periodo === 'tarde') {
       params.set('periodo', periodo);
     }
@@ -64,15 +71,16 @@ export async function fetchAulasLocal({ periodo = null, onlyActive = true } = {}
     const list = Array.isArray(payload.data) ? payload.data : [];
 
     if (!periodo && onlyActive) {
-      writeCachedAulas(list);
+      writeCachedAulas(sala, list);
     }
 
     return { success: true, data: list, source: 'sqlite' };
   } catch (err) {
     console.warn('[Aulas SQLite API] Erro ao buscar aulas:', err);
-    const cached = readCachedAulas();
+    const cached = readCachedAulas(sala);
     const filtered = cached.filter((item) => {
       if (onlyActive && item.ativo === false) return false;
+      if (sala && item.sala !== sala) return false;
       if (periodo && item.periodo !== periodo) return false;
       return true;
     });
@@ -87,6 +95,7 @@ export async function fetchAulasLocal({ periodo = null, onlyActive = true } = {}
 }
 
 export async function createAulaLocal({
+  sala = '1',
   periodo = 'manha',
   ordem = 1,
   materia = 'portugues',
@@ -100,6 +109,7 @@ export async function createAulaLocal({
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        sala: sala === '2' ? '2' : '1',
         periodo,
         ordem: Number(ordem) || 1,
         materia,
