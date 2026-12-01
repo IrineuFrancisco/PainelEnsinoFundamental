@@ -1,5 +1,6 @@
 .portal-prof-page {
-  min-height: 100vh;
+  height: 100vh;
+  overflow-y: auto;
   background: linear-gradient(180deg, #EAF6FF 0%, #FAF8EB 100%);
   padding: 24px;
   font-family: var(--font-main, system-ui, sans-serif);

@@ -18,25 +18,11 @@
       }
     </script>
 
-    <!-- Diagnóstico visual de erro para Fully Kiosk / Smart TV -->
+    <!-- Registro de erros no console para diagnóstico em Smart TV -->
     <script>
-      window.onerror = function(msg, url, lineNo, columnNo, error) {
-        var msgStr = String(msg || '');
-        var urlStr = String(url || '');
-        // Ignora o teste intencional do @vitejs/plugin-legacy para navegadores antigos de Smart TV
-        if (
-          msgStr.indexOf('import.meta') !== -1 ||
-          urlStr.indexOf('data:text/javascript') === 0
-        ) {
-          return true;
-        }
+      window.onerror = function(msg, url, lineNo) {
         console.error('TV Erro:', msg, 'em', url, 'linha:', lineNo);
-        var errDiv = document.getElementById('tv-error-display');
-        if (errDiv) {
-          errDiv.style.display = 'block';
-          errDiv.innerHTML = '<b>⚠️ Erro de execução na TV:</b><br/>' + msg + '<br/><small>' + urlStr + ':' + lineNo + '</small>';
-        }
-        return false;
+        return true;
       };
       window.onunhandledrejection = function(event) {
         console.error('TV Promise Rejection:', event.reason);
@@ -44,7 +30,6 @@
     </script>
   </head>
   <body>
-    <div id="tv-error-display" style="display:none; position:fixed; top:10px; left:10px; right:10px; z-index:99999; background:#e30613; color:#fff; padding:16px; border-radius:12px; font-family:sans-serif; font-size:14px; box-shadow:0 4px 20px rgba(0,0,0,0.5);"></div>
     <div id="root"></div>
     <script type="module" src="./src/main.jsx"></script>
   </body>

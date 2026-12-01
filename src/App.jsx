@@ -122,11 +122,20 @@ function checkIsPortalProfessoresUrl() {
   );
 }
 
+const TV_DESIGN_WIDTH = 1440;
+const TV_DESIGN_HEIGHT = 810;
+
+function calcTvScale() {
+  if (typeof window === 'undefined') return 1;
+  return Math.min(window.innerWidth / TV_DESIGN_WIDTH, window.innerHeight / TV_DESIGN_HEIGHT);
+}
+
 export default function App() {
   const [syncedDate, setSyncedDate] = useState(getSyncedDate());
   const [isSynced, setIsSynced] = useState(false);
   const [panelData, setPanelData] = useState(null);
   const [lembretesSala, setLembretesSala] = useState([]);
+  const [tvScale, setTvScale] = useState(calcTvScale);
   const [isPortalProfessoresOpen, setIsPortalProfessoresOpen] = useState(checkIsPortalProfessoresUrl);
   const [selectedGradeGroup, setSelectedGradeGroup] = useState('1_2_ano');
 
@@ -408,6 +417,17 @@ export default function App() {
     return () => clearInterval(timer);
   }, [panelData]);
 
+  // Escala proporcional 16:9 para manter as proporções exatas em qualquer TV (540p, 720p, 1080p, 4K)
+  useEffect(() => {
+    const handleResize = () => setTvScale(calcTvScale());
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
+    };
+  }, []);
+
   // Fecha o menu oculto do logo SESI ao clicar fora
   useEffect(() => {
     if (!isAlertMenuOpen) return;
@@ -441,10 +461,15 @@ export default function App() {
 
   if (!panelData) {
     return (
-      <div className="tv-frame-container">
-        <div className="tv-canvas" style={{ alignItems: 'center', justifyContent: 'center' }}>
-          <img src="./images/Mascote.png" alt="Mascote" style={{ width: '100px', marginBottom: '16px' }} />
-          <h2 style={{ fontFamily: 'MomoTrust, sans-serif', fontSize: '2rem' }}>Carregando Painel SESI...</h2>
+      <div className="tv-viewport">
+        <div
+          className="tv-frame-container"
+          style={{ transform: `scale(${tvScale})` }}
+        >
+          <div className="tv-canvas" style={{ alignItems: 'center', justifyContent: 'center' }}>
+            <img src="./images/Mascote.png" alt="Mascote" style={{ width: '100px', marginBottom: '16px' }} />
+            <h2 style={{ fontFamily: 'MomoTrust, sans-serif', fontSize: '2rem' }}>Carregando Painel SESI...</h2>
+          </div>
         </div>
       </div>
     );
@@ -476,8 +501,12 @@ export default function App() {
   const aulasExibidas = isTarde ? aulasTarde : aulasManha;
 
   return (
-    <div className="tv-frame-container">
-      <div className="tv-canvas">
+    <div className="tv-viewport">
+      <div
+        className="tv-frame-container"
+        style={{ transform: `scale(${tvScale})` }}
+      >
+        <div className="tv-canvas">
         {/* Top Header Row */}
         <header className="header-row">
           <div className="sesi-logo-block" ref={logoMenuRef}>
@@ -739,6 +768,7 @@ export default function App() {
             onSimulateAlert={(alertKey) => triggerAlert(alertKey)}
           />
         )}
+        </div>
       </div>
     </div>
   );

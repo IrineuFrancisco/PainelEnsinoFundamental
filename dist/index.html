@@ -18,41 +18,26 @@
       }
     </script>
 
-    <!-- Diagnóstico visual de erro para Fully Kiosk / Smart TV -->
+    <!-- Registro de erros no console para diagnóstico em Smart TV -->
     <script>
-      window.onerror = function(msg, url, lineNo, columnNo, error) {
-        var msgStr = String(msg || '');
-        var urlStr = String(url || '');
-        // Ignora o teste intencional do @vitejs/plugin-legacy para navegadores antigos de Smart TV
-        if (
-          msgStr.indexOf('import.meta') !== -1 ||
-          urlStr.indexOf('data:text/javascript') === 0
-        ) {
-          return true;
-        }
+      window.onerror = function(msg, url, lineNo) {
         console.error('TV Erro:', msg, 'em', url, 'linha:', lineNo);
-        var errDiv = document.getElementById('tv-error-display');
-        if (errDiv) {
-          errDiv.style.display = 'block';
-          errDiv.innerHTML = '<b>⚠️ Erro de execução na TV:</b><br/>' + msg + '<br/><small>' + urlStr + ':' + lineNo + '</small>';
-        }
-        return false;
+        return true;
       };
       window.onunhandledrejection = function(event) {
         console.error('TV Promise Rejection:', event.reason);
       };
     </script>
-    <script type="module" crossorigin src="./assets/index-CiaInz_f.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-EAdq4xNc.css">
+    <script type="module" crossorigin src="./assets/index-DPfO9CDl.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-D0sttl2N.css">
     <script type="module">import'data:text/javascript,if(!import.meta.resolve)throw Error("import.meta.resolve not supported")';import.meta.url;import("_").catch(()=>1);(async function*(){})().next();window.__vite_is_modern_browser=true</script>
     <script type="module">!function(){if(window.__vite_is_modern_browser)return;console.warn("vite: loading legacy chunks, syntax error above and the same error below should be ignored");var e=document.getElementById("vite-legacy-polyfill"),n=document.createElement("script");n.src=e.src,n.onload=function(){System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))},document.body.appendChild(n)}();</script>
   </head>
   <body>
-    <div id="tv-error-display" style="display:none; position:fixed; top:10px; left:10px; right:10px; z-index:99999; background:#e30613; color:#fff; padding:16px; border-radius:12px; font-family:sans-serif; font-size:14px; box-shadow:0 4px 20px rgba(0,0,0,0.5);"></div>
     <div id="root"></div>
     <script nomodule>!function(){var e=document,t=e.createElement("script");if(!("noModule"in t)&&"onbeforeload"in t){var n=!1;e.addEventListener("beforeload",(function(e){if(e.target===t)n=!0;else if(!e.target.hasAttribute("nomodule")||!n)return;e.preventDefault()}),!0),t.type="module",t.src=".",e.head.appendChild(t),t.remove()}}();</script>
     <script nomodule crossorigin id="vite-legacy-polyfill" src="./assets/polyfills-legacy-JGVjqaPY.js"></script>
-    <script nomodule crossorigin id="vite-legacy-entry" data-src="./assets/index-legacy-025vRwlD.js">System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))</script>
+    <script nomodule crossorigin id="vite-legacy-entry" data-src="./assets/index-legacy-CR-9gxKm.js">System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))</script>
   </body>
 </html>
 

@@ -43,15 +43,28 @@ html, body, #root {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Base frame wrapper representing the Smart TV bezel */
-.tv-frame-container {
+/* Base frame wrapper representing the Smart TV bezel (proportional 16:9 stage) */
+.tv-viewport {
   width: 100vw;
   height: 100vh;
+  background-color: var(--color-outer-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.tv-frame-container {
+  width: 1440px;
+  height: 810px;
   padding: 16px;
   background-color: var(--color-outer-border);
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  transform-origin: center center;
 }
 
 .tv-canvas {
@@ -71,26 +84,4 @@ html, body, #root {
   font-family: var(--font-momo);
   font-weight: 800;
   letter-spacing: 0.5px;
-}
-
-@media (max-height: 820px), (max-width: 1280px) {
-  .tv-frame-container {
-    padding: 10px;
-  }
-
-  .tv-canvas {
-    padding: 14px 20px;
-    border-radius: 20px;
-  }
-}
-
-@media (max-height: 640px), (max-width: 1024px) {
-  .tv-frame-container {
-    padding: 8px;
-  }
-
-  .tv-canvas {
-    padding: 10px 16px;
-    border-radius: 16px;
-  }
 }
