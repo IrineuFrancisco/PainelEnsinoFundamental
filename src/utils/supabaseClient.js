@@ -2,11 +2,23 @@ import { createClient } from '@supabase/supabase-js';
 import { savePanelDataToLocal } from './mediaHelpers';
 import { getBrasiliaTimeParts } from './timeSync';
 
-// Credenciais do Supabase (Vite / React env + fallback)
-const supabaseUrl =
+// Credenciais do Supabase (Vite / React env + proxy local /supabase para evitar erro de SSL em Android TV antiga)
+const envSupabaseUrl =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_URL) ||
   (typeof process !== 'undefined' && process.env?.REACT_APP_SUPABASE_URL) ||
-  'https://qfnibnhjdnczxoublxif.supabase.co';
+  '';
+
+const useLocalSupabaseProxy =
+  !envSupabaseUrl &&
+  typeof window !== 'undefined' &&
+  window.location &&
+  window.location.protocol === 'http:';
+
+const supabaseUrl =
+  envSupabaseUrl ||
+  (useLocalSupabaseProxy
+    ? `${window.location.origin}/supabase`
+    : 'https://qfnibnhjdnczxoublxif.supabase.co');
 
 const supabaseAnonKey =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_ANON_KEY) ||

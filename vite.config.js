@@ -21,6 +21,11 @@ export default defineConfig({
         target: 'http://127.0.0.1:3005',
         changeOrigin: true,
       },
+      '/supabase': {
+        target: 'https://qfnibnhjdnczxoublxif.supabase.co',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/supabase/, ''),
+      },
     },
   },
 })
