@@ -5,9 +5,11 @@ import AdminAvisos from './components/AdminAvisos';
 import CardapioEscolar from './components/CardapioEscolar';
 import PortalProfessores from './components/PortalProfessores';
 
-import { syncTimeWithServer, getSyncedDate, formatDateExtenso, formatTimeBR, getDiaSemanaChave } from './utils/timeSync';
+import { syncTimeWithServer, getSyncedDate, formatDateExtenso, formatTimeBR, getDiaSemanaChave, getBrasiliaTimeParts } from './utils/timeSync';
 import { loadPanelData, playChimeWithFadeIn, playAlertAudio, stopAlertAudio } from './utils/mediaHelpers';
 import { fetchCardapioSupabase, fetchAvisosSupabase, fetchLembretesSalaSupabase } from './utils/supabaseClient';
+import { fetchAulasLocal } from './utils/aulasApi';
+import { getMateriaInfo, getCorCardHex } from './utils/materiasCatalog';
 import { Volume2, Settings, X, Bell, RefreshCw, BookOpen, NotebookPen } from 'lucide-react';
 
 import './App.css';
@@ -135,6 +137,7 @@ export default function App() {
   const [isSynced, setIsSynced] = useState(false);
   const [panelData, setPanelData] = useState(null);
   const [lembretesSala, setLembretesSala] = useState([]);
+  const [aulasPeriodo, setAulasPeriodo] = useState([]);
   const [tvScale, setTvScale] = useState(calcTvScale);
   const [isPortalProfessoresOpen, setIsPortalProfessoresOpen] = useState(checkIsPortalProfessoresUrl);
   const [selectedGradeGroup, setSelectedGradeGroup] = useState('1_2_ano');
@@ -212,25 +215,38 @@ export default function App() {
     if (window.location.hash === '#professores' || window.location.hash === '#/professores') {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
-    const res = await fetchLembretesSalaSupabase({ onlyActive: true });
-    if (res.success) {
-      setLembretesSala(res.data);
+    const [resLembretes, resAulas] = await Promise.all([
+      fetchLembretesSalaSupabase({ onlyActive: true }),
+      fetchAulasLocal({ onlyActive: true })
+    ]);
+    if (resLembretes.success) {
+      setLembretesSala(resLembretes.data);
+    }
+    if (resAulas.success || resAulas.data.length > 0) {
+      setAulasPeriodo(resAulas.data);
     }
   };
 
-  // Busca inicial e polling periódico (a cada 15s) dos lembretes da sala no Supabase
+  // Busca inicial e polling periódico (a cada 15s) dos lembretes (Supabase) e aulas dos períodos (SQLite local)
   useEffect(() => {
     let isMounted = true;
 
-    async function syncLembretesSala() {
-      const res = await fetchLembretesSalaSupabase({ onlyActive: true });
-      if (isMounted && res.success) {
-        setLembretesSala(res.data);
+    async function syncSalaDados() {
+      const [resLembretes, resAulas] = await Promise.all([
+        fetchLembretesSalaSupabase({ onlyActive: true }),
+        fetchAulasLocal({ onlyActive: true })
+      ]);
+      if (!isMounted) return;
+      if (resLembretes.success) {
+        setLembretesSala(resLembretes.data);
+      }
+      if (resAulas.success || resAulas.data.length > 0) {
+        setAulasPeriodo(resAulas.data);
       }
     }
 
-    syncLembretesSala();
-    const interval = setInterval(syncLembretesSala, 15000);
+    syncSalaDados();
+    const interval = setInterval(syncSalaDados, 15000);
 
     return () => {
       isMounted = false;
@@ -455,6 +471,7 @@ export default function App() {
       <PortalProfessores
         onBackToPanel={fecharPortalProfessores}
         onLembretesUpdated={setLembretesSala}
+        onAulasUpdated={setAulasPeriodo}
       />
     );
   }
@@ -482,23 +499,30 @@ export default function App() {
       : (panelData.avisos || []).filter((a) => a.ativo !== false);
   const currentAviso = activeAvisos.length > 0 ? activeAvisos[avisoIndex % activeAvisos.length] : null;
 
-  // Determina automaticamente o período (Manhã até 11:59 / Tarde a partir das 12:00)
-  const isTardeAuto = syncedDate.getHours() >= 12;
+  // Determina automaticamente o período pelo horário de Brasília (Manhã até 11:59 / Tarde a partir das 12:00)
+  const isTardeAuto = getBrasiliaTimeParts(syncedDate).hours >= 12;
   const isTarde = periodoOverride !== null ? periodoOverride === 'tarde' : isTardeAuto;
+  const periodoAtualChave = isTarde ? 'tarde' : 'manha';
 
-  const aulasManha = panelData?.aulas?.manha || [
-    { disciplina: 'PORTUGUÊS', horario: '7:00 ÀS 7:50' },
-    { disciplina: 'CIÊNCIAS', horario: '8:10 ÀS 9:00' },
-    { disciplina: 'MATEMÁTICA', horario: '9:00 ÀS 9:50' }
+  const aulasManhaDefault = [
+    { id: 'def-m1', materia: 'portugues', disciplina: 'PORTUGUÊS', horario: '7:00 ÀS 7:50', cor: 'pink' },
+    { id: 'def-m2', materia: 'ciencias', disciplina: 'CIÊNCIAS', horario: '8:10 ÀS 9:00', cor: 'green' },
+    { id: 'def-m3', materia: 'matematica', disciplina: 'MATEMÁTICA', horario: '9:00 ÀS 9:50', cor: 'yellow' }
   ];
 
-  const aulasTarde = panelData?.aulas?.tarde || [
-    { disciplina: 'PORTUGUÊS', horario: '13:00 ÀS 13:50' },
-    { disciplina: 'CIÊNCIAS', horario: '14:20 ÀS 15:10' },
-    { disciplina: 'MATEMÁTICA', horario: '15:10 ÀS 16:00' }
+  const aulasTardeDefault = [
+    { id: 'def-t1', materia: 'portugues', disciplina: 'PORTUGUÊS', horario: '13:00 ÀS 13:50', cor: 'pink' },
+    { id: 'def-t2', materia: 'ciencias', disciplina: 'CIÊNCIAS', horario: '14:20 ÀS 15:10', cor: 'green' },
+    { id: 'def-t3', materia: 'matematica', disciplina: 'MATEMÁTICA', horario: '15:10 ÀS 16:00', cor: 'yellow' }
   ];
 
-  const aulasExibidas = isTarde ? aulasTarde : aulasManha;
+  const aulasDoPeriodoSupabase = aulasPeriodo.filter((a) => a.periodo === periodoAtualChave);
+  const aulasExibidas =
+    aulasDoPeriodoSupabase.length > 0
+      ? aulasDoPeriodoSupabase
+      : isTarde
+        ? aulasTardeDefault
+        : aulasManhaDefault;
 
   return (
     <div className="tv-viewport">
@@ -596,51 +620,34 @@ export default function App() {
         {/* Main View: Alternates every 30 minutes between Principal and Treino de Leitura */}
         {currentView === 'principal' ? (
           <main className="principal-grid">
-          {/* Column 1: AULAS DA MANHÃ: */}
+          {/* Column 1: AULAS DA MANHÃ / TARDE (dinâmico via Supabase) */}
           <section className="column-section">
-            <h2 className="section-title">AULAS DA MANHÃ:</h2>
+            <h2 className="section-title">
+              {isTarde ? 'AULAS DA TARDE:' : 'AULAS DA MANHÃ:'}
+            </h2>
             <div className="aulas-stack">
-              {/* Pink Card - Português */}
-              <div className="aula-card pink">
-                <div className="aula-icon-wrapper">
-                  <img
-                    src="/images/imagem-português.png"
-                    alt="Português ABC"
-                    className="aula-icon-img"
-                  />
-                </div>
-                <div className="aula-card-text">
-                  PORTUGUÊS 7:00 ÀS 7:50
-                </div>
-              </div>
-
-              {/* Green Card - Ciências */}
-              <div className="aula-card green">
-                <div className="aula-icon-wrapper">
-                  <img
-                    src="/images/ciencias (2).png"
-                    alt="Ciências"
-                    className="aula-icon-img"
-                  />
-                </div>
-                <div className="aula-card-text">
-                  CIÊNCIAS 8:10 ÀS 9:00
-                </div>
-              </div>
-
-              {/* Yellow Card - Matemática */}
-              <div className="aula-card yellow">
-                <div className="aula-icon-wrapper">
-                  <img
-                    src="/images/imagem-matemática.png"
-                    alt="Matemática"
-                    className="aula-icon-img"
-                  />
-                </div>
-                <div className="aula-card-text">
-                  MATEMÁTICA 9:00 ÀS 9:50
-                </div>
-              </div>
+              {aulasExibidas.map((aula, idx) => {
+                const matInfo = getMateriaInfo(aula.materia || aula.disciplina);
+                const bgColor = getCorCardHex(aula.cor || matInfo.corPadrao);
+                return (
+                  <div
+                    key={aula.id || idx}
+                    className="aula-card"
+                    style={{ backgroundColor: bgColor }}
+                  >
+                    <div className="aula-icon-wrapper">
+                      <img
+                        src={matInfo.imagem}
+                        alt={aula.disciplina || matInfo.label}
+                        className="aula-icon-img"
+                      />
+                    </div>
+                    <div className="aula-card-text">
+                      {`${aula.disciplina} ${aula.horario}`.trim()}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
 

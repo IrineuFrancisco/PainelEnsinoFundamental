@@ -1,0 +1,17 @@
+[Unit]
+Description=API Local SQLite de Aulas - Painel Ensino Fundamental SESI
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/PainelEnsinoFundamental
+Environment=PORT=3005
+Environment=HOST=127.0.0.1
+ExecStart=/usr/bin/node /var/www/PainelEnsinoFundamental/server/index.js
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

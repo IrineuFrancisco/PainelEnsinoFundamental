@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 110">
+  <!-- Paleta de pintor -->
+  <path d="M88 16 C44 16 22 44 26 70 C30 92 54 98 74 96 C88 94 86 80 96 76 C106 72 116 84 132 82 C152 80 158 58 148 38 C138 22 114 16 88 16 Z" fill="#FDE68A" stroke="#D97706" stroke-width="4"/>
+  <!-- Buraco do polegar -->
+  <ellipse cx="122" cy="60" rx="10" ry="8" fill="#FAF8E6" stroke="#D97706" stroke-width="3"/>
+  <!-- Tintas coloridas -->
+  <circle cx="52" cy="52" r="9" fill="#EF4444"/>
+  <circle cx="72" cy="36" r="9" fill="#F59E0B"/>
+  <circle cx="98" cy="34" r="9" fill="#22C55E"/>
+  <circle cx="122" cy="40" r="8" fill="#3B82F6"/>
+  <circle cx="58" cy="76" r="9" fill="#A855F7"/>
+  <!-- Pincel atravessando -->
+  <g transform="rotate(-28 118 46)">
+    <rect x="86" y="42" width="68" height="10" rx="5" fill="#0284C7" stroke="#0369A1" stroke-width="2.5"/>
+    <rect x="74" y="42" width="14" height="10" fill="#CBD5E1" stroke="#64748B" stroke-width="2"/>
+    <path d="M74 42 Q56 40 50 47 Q56 54 74 52 Z" fill="#EC4899" stroke="#BE185D" stroke-width="2.5"/>
+  </g>
+</svg>

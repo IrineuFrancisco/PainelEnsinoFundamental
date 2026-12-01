@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 110">
+  <!-- Pilha de 3 livros coloridos -->
+  <rect x="28" y="72" width="124" height="24" rx="8" fill="#3B82F6" stroke="#1D4ED8" stroke-width="4"/>
+  <rect x="44" y="76" width="96" height="16" rx="4" fill="#EFF6FF"/>
+  <rect x="36" y="48" width="112" height="24" rx="8" fill="#22C55E" stroke="#15803D" stroke-width="4"/>
+  <rect x="50" y="52" width="88" height="16" rx="4" fill="#F0FDF4"/>
+  <rect x="44" y="24" width="96" height="24" rx="8" fill="#F43F5E" stroke="#BE123C" stroke-width="4"/>
+  <rect x="58" y="28" width="72" height="16" rx="4" fill="#FFF1F2"/>
+  <!-- Estrelinhas em cima -->
+  <circle cx="30" cy="24" r="6" fill="#FACC15"/>
+  <circle cx="152" cy="22" r="5" fill="#A855F7"/>
+  <circle cx="90" cy="12" r="5" fill="#38BDF8"/>
+</svg>

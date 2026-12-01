@@ -53,13 +53,52 @@ Já dentro do container (`root@painel-sesi-infantil:~#`), execute o bloco abaixo
 
 ### Atualização padrão (sem novas bibliotecas no `package.json`)
 ```bash
-cd /var/www/PainelEnsinoFundamental && git fetch origin && git reset --hard origin/main && npm run build && chown -R www-data:www-data /var/www/PainelEnsinoFundamental/dist && systemctl reload nginx
+cd /var/www/PainelEnsinoFundamental && git fetch origin && git reset --hard origin/main && npm run build && chown -R www-data:www-data /var/www/PainelEnsinoFundamental/dist && systemctl restart painel-aulas-api && systemctl reload nginx
 ```
 
 ### Atualização quando houver novas dependências no `package.json`
 ```bash
-cd /var/www/PainelEnsinoFundamental && git fetch origin && git reset --hard origin/main && npm install && npm run build && chown -R www-data:www-data /var/www/PainelEnsinoFundamental/dist && systemctl reload nginx
+cd /var/www/PainelEnsinoFundamental && git fetch origin && git reset --hard origin/main && npm install && npm run build && chown -R www-data:www-data /var/www/PainelEnsinoFundamental/dist /var/www/PainelEnsinoFundamental/server && systemctl restart painel-aulas-api && systemctl reload nginx
 ```
+
+---
+
+## Configuração Única da API Local SQLite (Aulas dos Períodos)
+
+As aulas dos períodos ficam salvas no banco local SQLite em `/var/www/PainelEnsinoFundamental/server/data/aulas.db` (ignorado pelo Git para não ser apagado nas atualizações).
+
+Execute os passos abaixo **uma única vez** dentro do container `104`:
+
+1. **Instalar e ativar o serviço `systemd` da API SQLite:**
+   ```bash
+   mkdir -p /var/www/PainelEnsinoFundamental/server/data
+   chown -R www-data:www-data /var/www/PainelEnsinoFundamental/server
+   cp /var/www/PainelEnsinoFundamental/deploy/painel-aulas-api.service /etc/systemd/system/
+   systemctl daemon-reload
+   systemctl enable --now painel-aulas-api
+   ```
+
+2. **Testar se a API SQLite está respondendo:**
+   ```bash
+   curl http://127.0.0.1:3005/api/health
+   ```
+
+3. **Adicionar o proxy `/api/` no Nginx:**
+   - Localize o arquivo do site no Nginx (ex.: `grep -rn "8105" /etc/nginx/`).
+   - Dentro do bloco `server { ... }`, adicione o trecho de `deploy/nginx-api-aulas.conf`:
+     ```nginx
+     location /api/ {
+         proxy_pass http://127.0.0.1:3005;
+         proxy_http_version 1.1;
+         proxy_set_header Host $host;
+         proxy_set_header X-Real-IP $remote_addr;
+         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+     }
+     ```
+   - Valide e recarregue o Nginx:
+     ```bash
+     nginx -t && systemctl reload nginx
+     ```
 
 ---
 

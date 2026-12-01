@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 110">
+  <!-- Coração grande colorido -->
+  <path d="M90 94 C90 94 34 62 34 36 C34 20 48 12 62 12 C74 12 84 20 90 30 C96 20 106 12 118 12 C132 12 146 20 146 36 C146 62 90 94 90 94 Z" fill="#F43F5E" stroke="#BE123C" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Sorriso fofo dentro do coração -->
+  <circle cx="74" cy="46" r="5" fill="#FFFFFF"/>
+  <circle cx="106" cy="46" r="5" fill="#FFFFFF"/>
+  <path d="M76 62 Q90 74 104 62" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Estrelinhas ao redor -->
+  <circle cx="24" cy="28" r="6" fill="#FACC15"/>
+  <circle cx="156" cy="28" r="6" fill="#38BDF8"/>
+  <circle cx="152" cy="76" r="5" fill="#22C55E"/>
+  <circle cx="28" cy="76" r="5" fill="#A855F7"/>
+</svg>

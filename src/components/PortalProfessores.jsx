@@ -17,7 +17,10 @@ import {
   KeyRound,
   LogOut,
   User,
-  UserPlus
+  UserPlus,
+  BookOpen,
+  Sun,
+  Sunset
 } from 'lucide-react';
 import {
   fetchLembretesSalaSupabase,
@@ -28,6 +31,18 @@ import {
   alterarSenhaProfessorSupabase,
   cadastrarProfessorSupabase
 } from '../utils/supabaseClient';
+import {
+  fetchAulasLocal,
+  createAulaLocal,
+  updateAulaLocal,
+  deleteAulaLocal
+} from '../utils/aulasApi';
+import {
+  MATERIAS_FUNDAMENTAL_1,
+  CORES_CARD_AULA,
+  getMateriaInfo,
+  getCorCardHex
+} from '../utils/materiasCatalog';
 import './PortalProfessores.css';
 
 const SESSION_STORAGE_KEY = 'sesi_portal_professor_session_v1';
@@ -65,7 +80,10 @@ function saveSession(user) {
   }
 }
 
-export default function PortalProfessores({ onBackToPanel, onLembretesUpdated }) {
+export default function PortalProfessores({ onBackToPanel, onLembretesUpdated, onAulasUpdated }) {
+  // Aba ativa do portal ('lembretes' | 'aulas')
+  const [activeTab, setActiveTab] = useState('lembretes');
+
   // Estados de autenticação e troca de senha
   const [authUser, setAuthUser] = useState(loadSavedSession);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
@@ -108,6 +126,23 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
     ativo: true
   }));
 
+  // Estados das aulas dos períodos
+  const [aulas, setAulas] = useState([]);
+  const [aulasLoading, setAulasLoading] = useState(true);
+  const [aulaSaving, setAulaSaving] = useState(false);
+  const [aulaBusyId, setAulaBusyId] = useState(null);
+  const [editingAulaId, setEditingAulaId] = useState(null);
+  const [periodoListaFiltro, setPeriodoListaFiltro] = useState('manha');
+  const [aulaForm, setAulaForm] = useState({
+    periodo: 'manha',
+    ordem: 1,
+    materia: 'portugues',
+    disciplina: 'PORTUGUÊS',
+    horario: '7:00 ÀS 7:50',
+    cor: 'pink',
+    ativo: true
+  });
+
   const isAuthenticatedAndReady = Boolean(authUser && !authUser.precisaTrocarSenha);
 
   const carregarLembretes = useCallback(async (showSpinner = false) => {
@@ -133,6 +168,23 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
     setLoading(false);
   }, [onLembretesUpdated]);
 
+  const carregarAulas = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setAulasLoading(true);
+    const res = await fetchAulasLocal({ onlyActive: false });
+    if (res.success) {
+      setAulas(res.data);
+      if (onAulasUpdated) {
+        onAulasUpdated(res.data.filter((item) => item.ativo !== false));
+      }
+    } else if (activeTab === 'aulas') {
+      setFeedback({
+        type: 'error',
+        text: res.error || 'Erro ao carregar aulas do banco SQLite local.'
+      });
+    }
+    setAulasLoading(false);
+  }, [onAulasUpdated, activeTab]);
+
   useEffect(() => {
     if (!isAuthenticatedAndReady) return;
     let active = true;
@@ -157,10 +209,20 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
       }
       setLoading(false);
     });
+    fetchAulasLocal({ onlyActive: false }).then((res) => {
+      if (!active) return;
+      if (res.success) {
+        setAulas(res.data);
+        if (onAulasUpdated) {
+          onAulasUpdated(res.data.filter((item) => item.ativo !== false));
+        }
+      }
+      setAulasLoading(false);
+    });
     return () => {
       active = false;
     };
-  }, [isAuthenticatedAndReady, onLembretesUpdated]);
+  }, [isAuthenticatedAndReady, onLembretesUpdated, onAulasUpdated]);
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
@@ -418,6 +480,143 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
       setFeedback({
         type: 'error',
         text: `Erro ao excluir lembrete: ${res.error}`
+      });
+    }
+  };
+
+  // =========================================================================
+  // HANDLERS DAS AULAS DOS PERÍODOS
+  // =========================================================================
+  const resetAulaForm = (periodoAlvo = aulaForm.periodo) => {
+    const qtdNoPeriodo = aulas.filter((a) => a.periodo === periodoAlvo).length;
+    setEditingAulaId(null);
+    setAulaForm({
+      periodo: periodoAlvo,
+      ordem: qtdNoPeriodo + 1,
+      materia: 'portugues',
+      disciplina: 'PORTUGUÊS',
+      horario: periodoAlvo === 'tarde' ? '13:00 ÀS 13:50' : '7:00 ÀS 7:50',
+      cor: 'pink',
+      ativo: true
+    });
+  };
+
+  const handleSelectMateria = (materiaItem) => {
+    setAulaForm((prev) => ({
+      ...prev,
+      materia: materiaItem.key,
+      disciplina: materiaItem.disciplinaPadrao,
+      cor: materiaItem.corPadrao
+    }));
+  };
+
+  const handleAulaSubmit = async (e) => {
+    e.preventDefault();
+    if (!aulaForm.disciplina.trim() || !aulaForm.horario.trim()) return;
+
+    setAulaSaving(true);
+    setFeedback(null);
+
+    let res;
+    if (editingAulaId) {
+      res = await updateAulaLocal(editingAulaId, {
+        periodo: aulaForm.periodo,
+        ordem: Number(aulaForm.ordem) || 1,
+        materia: aulaForm.materia,
+        disciplina: aulaForm.disciplina.trim().toUpperCase(),
+        horario: aulaForm.horario.trim().toUpperCase(),
+        cor: aulaForm.cor,
+        ativo: aulaForm.ativo
+      });
+    } else {
+      res = await createAulaLocal({
+        ...aulaForm,
+        disciplina: aulaForm.disciplina.trim().toUpperCase(),
+        horario: aulaForm.horario.trim().toUpperCase()
+      });
+    }
+
+    setAulaSaving(false);
+
+    if (res.success) {
+      const periodoSalvo = aulaForm.periodo;
+      setPeriodoListaFiltro(periodoSalvo);
+      setFeedback({
+        type: 'success',
+        text: editingAulaId
+          ? 'Aula atualizada no banco local (SQLite) com sucesso!'
+          : `Aula adicionada ao período da ${periodoSalvo === 'tarde' ? 'Tarde' : 'Manhã'}!`
+      });
+      await carregarAulas(false);
+      resetAulaForm(periodoSalvo);
+    } else {
+      setFeedback({
+        type: 'error',
+        text: res.error || 'Não foi possível salvar a aula no banco SQLite local.'
+      });
+    }
+  };
+
+  const handleEditAula = (item) => {
+    setEditingAulaId(item.id);
+    setAulaForm({
+      periodo: item.periodo || 'manha',
+      ordem: item.ordem || 1,
+      materia: item.materia || 'portugues',
+      disciplina: item.disciplina || '',
+      horario: item.horario || '',
+      cor: item.cor || 'pink',
+      ativo: item.ativo !== false
+    });
+    setFeedback(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleToggleAulaAtivo = async (item) => {
+    setAulaBusyId(item.id);
+    setFeedback(null);
+    const novoStatus = !item.ativo;
+    const res = await updateAulaLocal(item.id, { ativo: novoStatus });
+    setAulaBusyId(null);
+
+    if (res.success) {
+      setFeedback({
+        type: 'success',
+        text: novoStatus
+          ? `Aula "${item.disciplina}" ativada no painel.`
+          : `Aula "${item.disciplina}" pausada.`
+      });
+      await carregarAulas(false);
+    } else {
+      setFeedback({
+        type: 'error',
+        text: `Erro ao alterar status da aula: ${res.error}`
+      });
+    }
+  };
+
+  const handleDeleteAula = async (item) => {
+    const confirmed = window.confirm(`Deseja excluir a aula "${item.disciplina} (${item.horario})"?`);
+    if (!confirmed) return;
+
+    setAulaBusyId(item.id);
+    setFeedback(null);
+    const res = await deleteAulaLocal(item.id);
+    setAulaBusyId(null);
+
+    if (res.success) {
+      if (editingAulaId === item.id) {
+        resetAulaForm(aulaForm.periodo);
+      }
+      setFeedback({
+        type: 'success',
+        text: 'Aula excluída do banco local (SQLite).'
+      });
+      await carregarAulas(false);
+    } else {
+      setFeedback({
+        type: 'error',
+        text: `Erro ao excluir aula: ${res.error}`
       });
     }
   };
@@ -793,9 +992,13 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
   }
 
   // =========================================================================
-  // TELA 3: AMBIENTE DE GERENCIAMENTO DE LEMBRETES DA SALA
+  // TELA 3: AMBIENTE DE GERENCIAMENTO (LEMBRETES E AULAS DOS PERÍODOS)
   // =========================================================================
   const ativosCount = lembretes.filter((l) => l.ativo).length;
+  const aulasManhaCount = aulas.filter((a) => a.periodo === 'manha').length;
+  const aulasTardeCount = aulas.filter((a) => a.periodo === 'tarde').length;
+  const aulasFiltradas = aulas.filter((a) => a.periodo === periodoListaFiltro);
+  const materiaPreview = getMateriaInfo(aulaForm.materia || aulaForm.disciplina);
 
   return (
     <div className="portal-prof-page">
@@ -807,7 +1010,7 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
           <div>
             <h1 className="portal-prof-title">Ambiente dos Professores</h1>
             <p className="portal-prof-subtitle">
-              Cadastre lembretes da sala — eles alimentam automaticamente o bloco Avisos / Lembretes do painel.
+              Gerencie os lembretes da sala e as aulas dos períodos (Manhã e Tarde) exibidos no painel.
             </p>
           </div>
         </div>
@@ -828,10 +1031,10 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
           <button
             type="button"
             className="portal-btn portal-btn-secondary"
-            onClick={() => carregarLembretes(true)}
-            disabled={loading}
+            onClick={() => (activeTab === 'aulas' ? carregarAulas(true) : carregarLembretes(true))}
+            disabled={activeTab === 'aulas' ? aulasLoading : loading}
           >
-            <RefreshCw size={16} className={loading ? 'portal-spin' : ''} />
+            <RefreshCw size={16} className={(activeTab === 'aulas' ? aulasLoading : loading) ? 'portal-spin' : ''} />
             Atualizar
           </button>
           <button
@@ -853,6 +1056,32 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
         </div>
       </header>
 
+      {/* Navegação entre Lembretes e Aulas dos Períodos */}
+      <nav className="portal-tabs-bar" aria-label="Seções do Ambiente dos Professores">
+        <button
+          type="button"
+          className={`portal-tab-btn ${activeTab === 'lembretes' ? 'active' : ''}`}
+          onClick={() => {
+            setActiveTab('lembretes');
+            setFeedback(null);
+          }}
+        >
+          <NotebookPen size={18} />
+          Lembretes da Sala ({lembretes.length})
+        </button>
+        <button
+          type="button"
+          className={`portal-tab-btn ${activeTab === 'aulas' ? 'active' : ''}`}
+          onClick={() => {
+            setActiveTab('aulas');
+            setFeedback(null);
+          }}
+        >
+          <BookOpen size={18} />
+          Aulas dos Períodos ({aulas.length})
+        </button>
+      </nav>
+
       {feedback && (
         <div className={`portal-feedback ${feedback.type}`}>
           {feedback.type === 'success' ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
@@ -868,6 +1097,7 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
         </div>
       )}
 
+      {activeTab === 'lembretes' ? (
       <div className="portal-prof-grid">
         {/* Coluna esquerda: Formulário + Pré-visualização */}
         <section className="portal-card">
@@ -1086,6 +1316,284 @@ export default function PortalProfessores({ onBackToPanel, onLembretesUpdated })
           )}
         </section>
       </div>
+      ) : (
+      /* ===================================================================
+         ABA 2: AULAS DOS PERÍODOS (MANHÃ E TARDE - FUNDAMENTAL 1)
+         =================================================================== */
+      <div className="portal-prof-grid">
+        {/* Formulário + Pré-visualização da Aula */}
+        <section className="portal-card">
+          <div className="portal-card-head">
+            <h2>{editingAulaId ? 'Editar Aula' : 'Inserir Aula do Período'}</h2>
+            {editingAulaId && (
+              <button
+                type="button"
+                className="portal-link-btn"
+                onClick={() => resetAulaForm(aulaForm.periodo)}
+              >
+                Cancelar edição
+              </button>
+            )}
+          </div>
+
+          <form onSubmit={handleAulaSubmit} className="portal-form">
+            <div className="portal-field">
+              <label>Período *</label>
+              <div className="portal-periodo-toggle">
+                <button
+                  type="button"
+                  className={`portal-periodo-btn ${aulaForm.periodo === 'manha' ? 'active' : ''}`}
+                  onClick={() => {
+                    setAulaForm((prev) => ({
+                      ...prev,
+                      periodo: 'manha',
+                      horario: prev.horario === '13:00 ÀS 13:50' ? '7:00 ÀS 7:50' : prev.horario
+                    }));
+                    setPeriodoListaFiltro('manha');
+                  }}
+                >
+                  <Sun size={16} /> Manhã
+                </button>
+                <button
+                  type="button"
+                  className={`portal-periodo-btn ${aulaForm.periodo === 'tarde' ? 'active' : ''}`}
+                  onClick={() => {
+                    setAulaForm((prev) => ({
+                      ...prev,
+                      periodo: 'tarde',
+                      horario: prev.horario === '7:00 ÀS 7:50' ? '13:00 ÀS 13:50' : prev.horario
+                    }));
+                    setPeriodoListaFiltro('tarde');
+                  }}
+                >
+                  <Sunset size={16} /> Tarde
+                </button>
+              </div>
+            </div>
+
+            <div className="portal-field">
+              <label>Matéria (Ensino Fundamental 1) *</label>
+              <div className="portal-materias-grid">
+                {MATERIAS_FUNDAMENTAL_1.map((mat) => (
+                  <button
+                    key={mat.key}
+                    type="button"
+                    className={`portal-materia-tile ${aulaForm.materia === mat.key ? 'selected' : ''}`}
+                    onClick={() => handleSelectMateria(mat)}
+                  >
+                    <img src={mat.imagem} alt={mat.label} className="portal-materia-thumb" />
+                    <span>{mat.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="portal-field">
+              <label htmlFor="aula-disciplina">Nome exibido no Card *</label>
+              <input
+                id="aula-disciplina"
+                type="text"
+                placeholder="Ex: PORTUGUÊS, HISTÓRIA, ARTES"
+                value={aulaForm.disciplina}
+                onChange={(e) => setAulaForm({ ...aulaForm, disciplina: e.target.value })}
+                maxLength={40}
+                required
+              />
+            </div>
+
+            <div className="portal-field-row">
+              <div className="portal-field">
+                <label htmlFor="aula-horario">Horário *</label>
+                <input
+                  id="aula-horario"
+                  type="text"
+                  placeholder="Ex: 7:00 ÀS 7:50"
+                  value={aulaForm.horario}
+                  onChange={(e) => setAulaForm({ ...aulaForm, horario: e.target.value })}
+                  maxLength={30}
+                  required
+                />
+              </div>
+
+              <div className="portal-field">
+                <label htmlFor="aula-ordem">Ordem no Painel</label>
+                <input
+                  id="aula-ordem"
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={aulaForm.ordem}
+                  onChange={(e) => setAulaForm({ ...aulaForm, ordem: Number(e.target.value) || 1 })}
+                />
+              </div>
+            </div>
+
+            <div className="portal-field">
+              <label>Cor do Card</label>
+              <div className="portal-colors-row">
+                {CORES_CARD_AULA.map((c) => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    title={c.label}
+                    className={`portal-color-dot ${aulaForm.cor === c.key ? 'selected' : ''}`}
+                    style={{ backgroundColor: c.hex, borderColor: aulaForm.cor === c.key ? '#0F172A' : '#CBD5E1' }}
+                    onClick={() => setAulaForm({ ...aulaForm, cor: c.key })}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <label className="portal-checkbox-row">
+              <input
+                type="checkbox"
+                checked={aulaForm.ativo}
+                onChange={(e) => setAulaForm({ ...aulaForm, ativo: e.target.checked })}
+              />
+              <span>Exibir esta aula no painel da sala (Ativa)</span>
+            </label>
+
+            <button type="submit" className="portal-submit-btn" disabled={aulaSaving}>
+              {aulaSaving ? (
+                <>
+                  <Loader2 size={18} className="portal-spin" />
+                  Salvando no banco local...
+                </>
+              ) : editingAulaId ? (
+                <>
+                  <Save size={18} />
+                  Salvar Alterações
+                </>
+              ) : (
+                <>
+                  <Plus size={18} />
+                  Adicionar Aula
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Pré-visualização do Card da Aula na TV */}
+          <div className="portal-preview-section">
+            <span className="portal-preview-label">Pré-visualização do Card na TV</span>
+            <div
+              className="portal-aula-preview-card"
+              style={{ backgroundColor: getCorCardHex(aulaForm.cor) }}
+            >
+              <img
+                src={materiaPreview.imagem}
+                alt={materiaPreview.label}
+                className="portal-aula-preview-img"
+              />
+              <div className="portal-aula-preview-text">
+                {`${aulaForm.disciplina.trim() || 'DISCIPLINA'} ${aulaForm.horario.trim() || '7:00 ÀS 7:50'}`}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Lista de Aulas Cadastradas por Período */}
+        <section className="portal-card">
+          <div className="portal-card-head">
+            <h2>Aulas Cadastradas</h2>
+            <div className="portal-periodo-filter">
+              <button
+                type="button"
+                className={`portal-filter-pill ${periodoListaFiltro === 'manha' ? 'active' : ''}`}
+                onClick={() => setPeriodoListaFiltro('manha')}
+              >
+                ☀️ Manhã ({aulasManhaCount})
+              </button>
+              <button
+                type="button"
+                className={`portal-filter-pill ${periodoListaFiltro === 'tarde' ? 'active' : ''}`}
+                onClick={() => setPeriodoListaFiltro('tarde')}
+              >
+                🌤️ Tarde ({aulasTardeCount})
+              </button>
+            </div>
+          </div>
+
+          {aulasLoading ? (
+            <div className="portal-empty-state">
+              <Loader2 size={32} className="portal-spin" />
+              <p>Carregando aulas do banco local...</p>
+            </div>
+          ) : aulasFiltradas.length === 0 ? (
+            <div className="portal-empty-state">
+              <BookOpen size={36} />
+              <p>Nenhuma aula cadastrada para o período da {periodoListaFiltro === 'tarde' ? 'Tarde' : 'Manhã'}.</p>
+              <span>Use o formulário ao lado para adicionar as aulas deste período.</span>
+            </div>
+          ) : (
+            <div className="portal-list">
+              {aulasFiltradas.map((item) => {
+                const isBusy = aulaBusyId === item.id;
+                const matInfo = getMateriaInfo(item.materia || item.disciplina);
+                return (
+                  <article
+                    key={item.id}
+                    className={`portal-item portal-aula-item ${!item.ativo ? 'inactive' : ''}`}
+                    style={{ backgroundColor: getCorCardHex(item.cor) }}
+                  >
+                    <img
+                      src={matInfo.imagem}
+                      alt={matInfo.label}
+                      className="portal-aula-item-img"
+                    />
+                    <div className="portal-item-content">
+                      <div className="portal-item-top">
+                        <h3>{item.disciplina}</h3>
+                        <span className={`portal-status-badge ${item.ativo ? 'on' : 'off'}`}>
+                          {item.ativo ? 'Ativa' : 'Pausada'}
+                        </span>
+                      </div>
+                      <p className="portal-item-msg" style={{ fontWeight: 800, marginBottom: 2 }}>
+                        🕒 {item.horario}
+                      </p>
+                      <div className="portal-item-meta">
+                        <span>Ordem: {item.ordem}º</span>
+                        <span>Matéria: {matInfo.label}</span>
+                      </div>
+                    </div>
+
+                    <div className="portal-item-actions">
+                      <button
+                        type="button"
+                        className="portal-icon-btn"
+                        title={item.ativo ? 'Pausar no painel' : 'Ativar no painel'}
+                        onClick={() => handleToggleAulaAtivo(item)}
+                        disabled={isBusy}
+                      >
+                        {item.ativo ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                      <button
+                        type="button"
+                        className="portal-icon-btn"
+                        title="Editar aula"
+                        onClick={() => handleEditAula(item)}
+                        disabled={isBusy}
+                      >
+                        <Edit3 size={17} />
+                      </button>
+                      <button
+                        type="button"
+                        className="portal-icon-btn danger"
+                        title="Excluir aula"
+                        onClick={() => handleDeleteAula(item)}
+                        disabled={isBusy}
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+      )}
     </div>
   );
 }

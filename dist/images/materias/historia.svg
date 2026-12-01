@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 110">
+  <!-- Livro aberto colorido -->
+  <path d="M22 30 Q55 20 90 34 L90 92 Q55 78 22 88 Z" fill="#FDE68A" stroke="#D97706" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M158 30 Q125 20 90 34 L90 92 Q125 78 158 88 Z" fill="#FEF3C7" stroke="#D97706" stroke-width="4" stroke-linejoin="round"/>
+  <line x1="90" y1="34" x2="90" y2="92" stroke="#B45309" stroke-width="4"/>
+  <!-- Linhas das páginas -->
+  <line x1="34" y1="46" x2="76" y2="50" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="34" y1="58" x2="76" y2="62" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="34" y1="70" x2="66" y2="73" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="104" y1="50" x2="146" y2="46" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="104" y1="62" x2="146" y2="58" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="104" y1="73" x2="136" y2="70" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Ampulheta fofa no centro superior -->
+  <rect x="74" y="8" width="32" height="6" rx="3" fill="#92400E"/>
+  <rect x="74" y="48" width="32" height="6" rx="3" fill="#92400E"/>
+  <path d="M78 14 L102 14 L92 31 L102 48 L78 48 L88 31 Z" fill="#E0F2FE" stroke="#0284C7" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M82 17 L98 17 L90 28 Z" fill="#F59E0B"/>
+  <path d="M83 46 L97 46 L90 36 Z" fill="#F59E0B"/>
+  <!-- Estrelinhas -->
+  <circle cx="28" cy="18" r="5" fill="#F43F5E"/>
+  <circle cx="152" cy="18" r="4" fill="#8B5CF6"/>
+  <circle cx="142" cy="10" r="3" fill="#10B981"/>
+</svg>

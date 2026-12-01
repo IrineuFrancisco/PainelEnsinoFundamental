@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 110">
+  <!-- Antena -->
+  <line x1="90" y1="14" x2="90" y2="28" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="90" cy="12" r="7" fill="#FACC15" stroke="#CA8A04" stroke-width="3"/>
+  <!-- Cabeça do robô -->
+  <rect x="46" y="26" width="88" height="58" rx="18" fill="#38BDF8" stroke="#0284C7" stroke-width="4"/>
+  <!-- Orelhas -->
+  <rect x="34" y="44" width="12" height="22" rx="5" fill="#F97316" stroke="#C2410C" stroke-width="3"/>
+  <rect x="134" y="44" width="12" height="22" rx="5" fill="#F97316" stroke="#C2410C" stroke-width="3"/>
+  <!-- Visor -->
+  <rect x="58" y="38" width="64" height="28" rx="10" fill="#0F172A"/>
+  <!-- Olhos felizes -->
+  <circle cx="76" cy="52" r="6" fill="#4ADE80"/>
+  <circle cx="104" cy="52" r="6" fill="#4ADE80"/>
+  <!-- Sorriso -->
+  <path d="M76 74 Q90 82 104 74" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+  <!-- Corpo / engrenagem -->
+  <rect x="64" y="84" width="52" height="18" rx="8" fill="#94A3B8" stroke="#475569" stroke-width="3.5"/>
+  <circle cx="90" cy="93" r="5" fill="#FACC15"/>
+  <!-- Estrelas -->
+  <circle cx="24" cy="24" r="5" fill="#A855F7"/>
+  <circle cx="156" cy="26" r="5" fill="#EC4899"/>
+</svg>

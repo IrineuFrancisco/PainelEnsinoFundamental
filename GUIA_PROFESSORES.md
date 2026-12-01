@@ -76,7 +76,19 @@ Na coluna **Lembretes Cadastrados**, cada lembrete possui três botões de açã
 
 ---
 
-## 6. Outras Funções no Menu do Logo do SESI
+## 6. Como Cadastrar as Aulas dos Períodos (Manhã e Tarde)
+
+Dentro do Ambiente dos Professores, clique na aba **Aulas dos Períodos**:
+
+1. Escolha o **Período** (**Manhã** ou **Tarde**).
+2. Selecione a **Matéria do Ensino Fundamental 1** no seletor visual (Português, Ciências, Matemática, História, Geografia, Artes, Educação Física, Inglês, Robótica/Tecnologia, Música, Leitura/Biblioteca ou Ética/Ensino Religioso) — a ilustração e a cor padrão são preenchidas automaticamente.
+3. Ajuste o **Nome exibido no Card** (se desejar), informe o **Horário** (ex.: `7:00 ÀS 7:50` ou `13:00 ÀS 13:50`) e a **Ordem no Painel** (`1`, `2`, `3`...).
+4. Confira a **Pré-visualização do Card na TV** e clique em **Adicionar Aula**.
+5. O painel da TV exibe automaticamente as aulas da **Manhã** (até 11:59) e da **Tarde** (a partir das 12:00) no horário de Brasília, atualizando a cada **15 segundos**.
+
+---
+
+## 7. Outras Funções no Menu do Logo do SESI
 
 Ao clicar no **logo do SESI** (canto superior esquerdo do painel principal), também estão disponíveis:
 

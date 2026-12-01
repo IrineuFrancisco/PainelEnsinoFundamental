@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 110">
+  <!-- Nota dupla roxa -->
+  <path d="M52 78 L52 24 L112 14 L112 68" fill="none" stroke="#7C3AED" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="52" y1="38" x2="112" y2="28" stroke="#A78BFA" stroke-width="6"/>
+  <ellipse cx="42" cy="80" rx="15" ry="11" fill="#EC4899" stroke="#BE185D" stroke-width="3.5"/>
+  <ellipse cx="102" cy="70" rx="15" ry="11" fill="#F59E0B" stroke="#B45309" stroke-width="3.5"/>
+  <!-- Nota simples azul -->
+  <path d="M144 82 L144 36 Q158 40 162 52" fill="none" stroke="#0284C7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="134" cy="84" rx="12" ry="9" fill="#38BDF8" stroke="#0284C7" stroke-width="3.5"/>
+  <!-- Estrelinhas -->
+  <circle cx="24" cy="30" r="5" fill="#22C55E"/>
+  <circle cx="154" cy="20" r="5" fill="#FACC15"/>
+</svg>

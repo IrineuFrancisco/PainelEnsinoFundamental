@@ -80,3 +80,45 @@ CREATE POLICY "Permitir cadastro e atualização de professores_acesso"
 ON public.professores_acesso FOR ALL TO anon, authenticated
 USING (true)
 WITH CHECK (true);
+
+-- ==============================================================================
+-- TABELA DE AULAS DOS PERÍODOS (MANHÃ E TARDE - ENSINO FUNDAMENTAL 1)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.aulas_periodo (
+    id BIGSERIAL PRIMARY KEY,
+    periodo VARCHAR(20) NOT NULL CHECK (periodo IN ('manha', 'tarde')),
+    ordem INTEGER NOT NULL DEFAULT 1,
+    materia TEXT NOT NULL,
+    disciplina TEXT NOT NULL,
+    horario TEXT NOT NULL,
+    cor VARCHAR(20) DEFAULT 'pink',
+    ativo BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()),
+    updated_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW())
+);
+
+CREATE INDEX IF NOT EXISTS idx_aulas_periodo_ativo_ordem
+    ON public.aulas_periodo (periodo, ativo, ordem ASC, id ASC);
+
+ALTER TABLE public.aulas_periodo ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Permitir leitura pública de aulas_periodo" ON public.aulas_periodo;
+CREATE POLICY "Permitir leitura pública de aulas_periodo"
+ON public.aulas_periodo FOR SELECT TO anon, authenticated
+USING (true);
+
+DROP POLICY IF EXISTS "Permitir modificação de aulas_periodo" ON public.aulas_periodo;
+CREATE POLICY "Permitir modificação de aulas_periodo"
+ON public.aulas_periodo FOR ALL TO anon, authenticated
+USING (true)
+WITH CHECK (true);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime' AND tablename = 'aulas_periodo'
+    ) THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.aulas_periodo;
+    END IF;
+END $$;

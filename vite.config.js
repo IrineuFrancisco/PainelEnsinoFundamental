@@ -15,5 +15,13 @@ export default defineConfig({
   build: {
     cssTarget: 'chrome60',
   },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:3005',
+        changeOrigin: true,
+      },
+    },
+  },
 })
 

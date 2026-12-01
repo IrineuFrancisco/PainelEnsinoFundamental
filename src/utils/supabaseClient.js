@@ -855,3 +855,138 @@ export async function cadastrarProfessorSupabase({ login, nome = '', senhaInicia
     };
   }
 }
+
+// ===================================================================
+// AULAS DOS PERÍODOS (Manhã / Tarde -> tabela 'aulas_periodo')
+// ===================================================================
+
+export async function fetchAulasPeriodoSupabase({ periodo = null, onlyActive = true } = {}) {
+  try {
+    let query = supabase
+      .from('aulas_periodo')
+      .select('*')
+      .order('ordem', { ascending: true })
+      .order('id', { ascending: true });
+
+    if (periodo === 'manha' || periodo === 'tarde') {
+      query = query.eq('periodo', periodo);
+    }
+    if (onlyActive) {
+      query = query.eq('ativo', true);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      throw error;
+    }
+
+    const formatted = (data || []).map((item) => ({
+      id: item.id,
+      periodo: item.periodo === 'tarde' ? 'tarde' : 'manha',
+      ordem: Number(item.ordem) || 1,
+      materia: item.materia || 'portugues',
+      disciplina: item.disciplina || '',
+      horario: item.horario || '',
+      cor: item.cor || 'pink',
+      ativo: item.ativo !== false
+    }));
+
+    return { success: true, data: formatted };
+  } catch (err) {
+    console.warn('[Supabase] Erro ao buscar aulas_periodo:', err);
+    return {
+      success: false,
+      data: [],
+      error: err?.message || 'Erro ao consultar aulas no Supabase'
+    };
+  }
+}
+
+export async function createAulaPeriodoSupabase({
+  periodo = 'manha',
+  ordem = 1,
+  materia = 'portugues',
+  disciplina = '',
+  horario = '',
+  cor = 'pink',
+  ativo = true
+}) {
+  try {
+    const payload = {
+      periodo: periodo === 'tarde' ? 'tarde' : 'manha',
+      ordem: Number(ordem) || 1,
+      materia: String(materia || 'portugues').trim(),
+      disciplina: String(disciplina || '').trim(),
+      horario: String(horario || '').trim(),
+      cor: cor || 'pink',
+      ativo: Boolean(ativo)
+    };
+
+    const { data, error } = await supabase
+      .from('aulas_periodo')
+      .insert(payload)
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return { success: true, data };
+  } catch (err) {
+    console.error('[Supabase] Erro ao criar aula_periodo:', err);
+    return {
+      success: false,
+      error: err?.message || 'Não foi possível salvar a aula no Supabase'
+    };
+  }
+}
+
+export async function updateAulaPeriodoSupabase(id, updates) {
+  try {
+    const payload = {
+      ...updates,
+      updated_at: new Date().toISOString()
+    };
+
+    const { data, error } = await supabase
+      .from('aulas_periodo')
+      .update(payload)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    return { success: true, data };
+  } catch (err) {
+    console.error('[Supabase] Erro ao atualizar aula_periodo:', err);
+    return {
+      success: false,
+      error: err?.message || 'Não foi possível atualizar a aula no Supabase'
+    };
+  }
+}
+
+export async function deleteAulaPeriodoSupabase(id) {
+  try {
+    const { error } = await supabase
+      .from('aulas_periodo')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      throw error;
+    }
+
+    return { success: true };
+  } catch (err) {
+    console.error('[Supabase] Erro ao excluir aula_periodo:', err);
+    return {
+      success: false,
+      error: err?.message || 'Não foi possível excluir a aula no Supabase'
+    };
+  }
+}
