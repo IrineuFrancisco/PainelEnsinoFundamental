@@ -74,17 +74,20 @@ Na aba **Lembretes da Sala**, preencha o formulário **Novo Lembrete para a Sala
 
 ---
 
-## 5. Aba "Aulas dos Períodos" — 1º Ano e 2º Ano (Manhã e Tarde)
+## 5. Aba "Aulas dos Períodos" — Grade Semanal (Segunda a Sexta)
 
-Na aba **Aulas dos Períodos**, os professores podem definir grades diferentes para o **1º Ano** e para o **2º Ano**:
+Na aba **Aulas dos Períodos**, os professores podem definir grades completas para **todos os dias da semana (Segunda a Sexta-feira)**, separadas para o **1º Ano** e para o **2º Ano**, sem precisar atualizar o painel todos os dias:
 
-1. Escolha a **Sala** (**1º Ano** ou **2º Ano**) e o **Período** (**Manhã** ou **Tarde**).
-2. Selecione a **Matéria** no seletor visual com ilustrações do Ensino Fundamental 1:
+1. Escolha a **Sala** (**1º Ano** ou **2º Ano**).
+2. Selecione o **Dia da Semana** (**Seg**, **Ter**, **Qua**, **Qui** ou **Sex**).
+   - Ao cadastrar uma nova aula, você pode marcar **um único dia** ou **vários dias ao mesmo tempo** (ou clicar em **Selecionar Seg a Sex**) caso a mesma aula e horário se repitam na semana.
+3. Escolha o **Período** (**Manhã** ou **Tarde**).
+4. Selecione a **Matéria** no seletor visual com ilustrações do Ensino Fundamental 1:
    - *Português, Ciências, Matemática, História, Geografia, Artes, Educação Física, Inglês, Robótica / Tecnologia, Música, Leitura / Biblioteca* ou *Ética / Ensino Religioso*.
    - Ao escolher a matéria, a imagem e a cor pastel sugerida são preenchidas automaticamente.
-3. Ajuste o **Nome exibido no Card** (se desejar), informe o **Horário** (ex.: `7:00 ÀS 7:50` ou `13:00 ÀS 13:50`) e a **Ordem no Painel** (`1`, `2`, `3`...).
-4. Confira na **Pré-visualização do Card na TV** e clique em **Adicionar Aula**.
-5. Na coluna **Aulas**, use os filtros **1º Ano / 2º Ano** e **Manhã / Tarde** para visualizar cada grade, e os ícones de **Olho**, **Lápis** e **Lixeira** para pausar, editar ou excluir aulas.
+5. Ajuste o **Nome exibido no Card** (se desejar), informe o **Horário** (ex.: `7:00 ÀS 7:50` ou `13:00 ÀS 13:50`) e a **Ordem no Painel** (`1`, `2`, `3`...).
+6. Confira na **Pré-visualização do Card na TV** e clique em **Adicionar Aula**.
+7. Na coluna **Aulas**, use os filtros de **Sala (1º Ano / 2º Ano)**, **Dia da Semana (Seg a Sex)** e **Período (Manhã / Tarde)** para visualizar e gerenciar cada grade, usando os ícones de **Olho**, **Lápis** e **Lixeira** para pausar, editar (inclusive trocar o dia) ou excluir aulas.
 
 > **Armazenamento local:** as aulas ficam gravadas no banco interno da escola (SQLite no servidor local), garantindo atualização rápida em até **15 segundos** na TV mesmo em momentos de oscilação da internet.
 
@@ -94,7 +97,7 @@ Na aba **Aulas dos Períodos**, os professores podem definir grades diferentes p
 
 ## 6. Como o Painel Funciona Automaticamente na TV
 
-- **Aulas do Período:** exibe **Aulas da Manhã** até `11:59` e muda automaticamente para **Aulas da Tarde** a partir das `12:00` (horário de Brasília).
+- **Aulas do Período:** exibe automaticamente as aulas cadastradas para o **dia da semana atual** (Segunda a Sexta), mostrando **Aulas da Manhã** até `11:59` e mudando para **Aulas da Tarde** a partir das `12:00` (horário de Brasília).
 - **Cardápio do Dia:** atualizado automaticamente conforme o dia da semana e o horário de Brasília:
   - Antes das `09:30` → **Café da Manhã**
   - Das `09:30` às `12:29` → **Almoço**

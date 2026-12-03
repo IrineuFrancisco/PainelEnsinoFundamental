@@ -575,10 +575,17 @@ export default function App() {
     { id: 'def-t3', materia: 'matematica', disciplina: 'MATEMÁTICA', horario: '15:10 ÀS 16:00', cor: 'yellow' }
   ];
 
-  const aulasDoPeriodoSupabase = aulasPeriodo.filter((a) => a.periodo === periodoAtualChave);
+  const diaAulasChave = ['segunda', 'terca', 'quarta', 'quinta', 'sexta'].includes(diaChave)
+    ? diaChave
+    : 'segunda';
+  const aulasDoPeriodoDia = aulasPeriodo.filter(
+    (a) =>
+      a.periodo === periodoAtualChave &&
+      (a.dia_semana || 'segunda') === diaAulasChave
+  );
   const aulasExibidas =
-    aulasDoPeriodoSupabase.length > 0
-      ? aulasDoPeriodoSupabase
+    aulasDoPeriodoDia.length > 0
+      ? aulasDoPeriodoDia
       : isTarde
         ? aulasTardeDefault
         : aulasManhaDefault;

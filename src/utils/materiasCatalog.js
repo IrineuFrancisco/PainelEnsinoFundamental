@@ -91,6 +91,19 @@ export const MATERIAS_FUNDAMENTAL_1 = [
   }
 ];
 
+export const DIAS_SEMANA_AULAS = [
+  { key: 'segunda', label: 'Segunda-feira', curto: 'Seg' },
+  { key: 'terca', label: 'Terça-feira', curto: 'Ter' },
+  { key: 'quarta', label: 'Quarta-feira', curto: 'Qua' },
+  { key: 'quinta', label: 'Quinta-feira', curto: 'Qui' },
+  { key: 'sexta', label: 'Sexta-feira', curto: 'Sex' }
+];
+
+export function getDiaSemanaAulaInfo(diaKey = 'segunda') {
+  const found = DIAS_SEMANA_AULAS.find((d) => d.key === diaKey);
+  return found || DIAS_SEMANA_AULAS[0];
+}
+
 export const CORES_CARD_AULA = [
   { key: 'pink', label: 'Rosa', hex: '#FFDDF4' },
   { key: 'green', label: 'Verde', hex: '#DCFCE7' },

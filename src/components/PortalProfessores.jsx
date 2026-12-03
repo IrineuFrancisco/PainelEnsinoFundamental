@@ -20,7 +20,8 @@ import {
   UserPlus,
   BookOpen,
   Sun,
-  Sunset
+  Sunset,
+  Calendar
 } from 'lucide-react';
 import {
   fetchLembretesSalaSupabase,
@@ -39,13 +40,21 @@ import {
 } from '../utils/aulasApi';
 import {
   MATERIAS_FUNDAMENTAL_1,
+  DIAS_SEMANA_AULAS,
   CORES_CARD_AULA,
   getMateriaInfo,
+  getDiaSemanaAulaInfo,
   getCorCardHex
 } from '../utils/materiasCatalog';
+import { getDiaSemanaChave, getSyncedDate } from '../utils/timeSync';
 import './PortalProfessores.css';
 
 const SESSION_STORAGE_KEY = 'sesi_portal_professor_session_v1';
+
+function getDiaSemanaInicial() {
+  const hoje = getDiaSemanaChave(getSyncedDate());
+  return DIAS_SEMANA_AULAS.some((d) => d.key === hoje) ? hoje : 'segunda';
+}
 
 const CORES_PRESET = [
   { nome: 'Azul', hex: '#0284C7' },
@@ -87,6 +96,7 @@ export default function PortalProfessores({
   onAulasUpdated
 }) {
   const salaPadrao = salaInicial === '2' ? '2' : '1';
+  const diaPadrao = getDiaSemanaInicial();
   // Aba ativa do portal ('lembretes' | 'aulas')
   const [activeTab, setActiveTab] = useState('lembretes');
 
@@ -139,9 +149,12 @@ export default function PortalProfessores({
   const [aulaBusyId, setAulaBusyId] = useState(null);
   const [editingAulaId, setEditingAulaId] = useState(null);
   const [salaListaFiltro, setSalaListaFiltro] = useState(salaPadrao);
+  const [diaListaFiltro, setDiaListaFiltro] = useState(diaPadrao);
   const [periodoListaFiltro, setPeriodoListaFiltro] = useState('manha');
   const [aulaForm, setAulaForm] = useState({
     sala: salaPadrao,
+    dia_semana: diaPadrao,
+    dias_semana: [diaPadrao],
     periodo: 'manha',
     ordem: 1,
     materia: 'portugues',
@@ -495,11 +508,23 @@ export default function PortalProfessores({
   // =========================================================================
   // HANDLERS DAS AULAS DOS PERÍODOS
   // =========================================================================
-  const resetAulaForm = (periodoAlvo = aulaForm.periodo, salaAlvo = aulaForm.sala) => {
-    const qtdNoPeriodo = aulas.filter((a) => a.sala === salaAlvo && a.periodo === periodoAlvo).length;
+  const resetAulaForm = (
+    periodoAlvo = aulaForm.periodo,
+    salaAlvo = aulaForm.sala,
+    diaAlvo = aulaForm.dia_semana || diaListaFiltro,
+    listaAtual = aulas
+  ) => {
+    const qtdNoPeriodo = listaAtual.filter(
+      (a) =>
+        (a.sala === '2' ? '2' : '1') === salaAlvo &&
+        (a.dia_semana || 'segunda') === diaAlvo &&
+        a.periodo === periodoAlvo
+    ).length;
     setEditingAulaId(null);
     setAulaForm({
       sala: salaAlvo,
+      dia_semana: diaAlvo,
+      dias_semana: [diaAlvo],
       periodo: periodoAlvo,
       ordem: qtdNoPeriodo + 1,
       materia: 'portugues',
@@ -508,6 +533,84 @@ export default function PortalProfessores({
       cor: 'pink',
       ativo: true
     });
+  };
+
+  const handleToggleDiaAulaForm = (diaKey) => {
+    if (editingAulaId) {
+      setAulaForm((prev) => ({
+        ...prev,
+        dia_semana: diaKey,
+        dias_semana: [diaKey]
+      }));
+      setDiaListaFiltro(diaKey);
+      return;
+    }
+
+    setAulaForm((prev) => {
+      const current = Array.isArray(prev.dias_semana) && prev.dias_semana.length > 0
+        ? prev.dias_semana
+        : [prev.dia_semana || diaListaFiltro];
+      const exists = current.includes(diaKey);
+      let next;
+      if (exists) {
+        if (current.length === 1) return prev; // mantém ao menos 1 dia selecionado
+        next = current.filter((d) => d !== diaKey);
+      } else {
+        next = DIAS_SEMANA_AULAS.map((d) => d.key).filter((k) => k === diaKey || current.includes(k));
+      }
+      const primaryDia = next[0] || diaKey;
+      const qtdNoDia = aulas.filter(
+        (a) =>
+          (a.sala === '2' ? '2' : '1') === prev.sala &&
+          (a.dia_semana || 'segunda') === primaryDia &&
+          a.periodo === prev.periodo
+      ).length;
+      if (next.length === 1) {
+        setDiaListaFiltro(primaryDia);
+      }
+      return {
+        ...prev,
+        dia_semana: primaryDia,
+        dias_semana: next,
+        ordem: qtdNoDia + 1
+      };
+    });
+  };
+
+  const handleToggleTodosDiasForm = () => {
+    const todos = DIAS_SEMANA_AULAS.map((d) => d.key);
+    const todosMarcados = todos.every((d) => (aulaForm.dias_semana || []).includes(d));
+    if (todosMarcados) {
+      setAulaForm((prev) => ({
+        ...prev,
+        dia_semana: diaListaFiltro,
+        dias_semana: [diaListaFiltro]
+      }));
+    } else {
+      setAulaForm((prev) => ({
+        ...prev,
+        dia_semana: 'segunda',
+        dias_semana: todos
+      }));
+    }
+  };
+
+  const handleSelectDiaLista = (diaKey) => {
+    setDiaListaFiltro(diaKey);
+    if (!editingAulaId && (aulaForm.dias_semana || []).length <= 1) {
+      const qtdNoDia = aulas.filter(
+        (a) =>
+          (a.sala === '2' ? '2' : '1') === aulaForm.sala &&
+          (a.dia_semana || 'segunda') === diaKey &&
+          a.periodo === aulaForm.periodo
+      ).length;
+      setAulaForm((prev) => ({
+        ...prev,
+        dia_semana: diaKey,
+        dias_semana: [diaKey],
+        ordem: qtdNoDia + 1
+      }));
+    }
   };
 
   const handleSelectMateria = (materiaItem) => {
@@ -526,10 +629,16 @@ export default function PortalProfessores({
     setAulaSaving(true);
     setFeedback(null);
 
+    const diasSelecionados =
+      Array.isArray(aulaForm.dias_semana) && aulaForm.dias_semana.length > 0
+        ? aulaForm.dias_semana
+        : [aulaForm.dia_semana || diaListaFiltro];
+
     let res;
     if (editingAulaId) {
       res = await updateAulaLocal(editingAulaId, {
         sala: aulaForm.sala,
+        dia_semana: aulaForm.dia_semana || diaListaFiltro,
         periodo: aulaForm.periodo,
         ordem: Number(aulaForm.ordem) || 1,
         materia: aulaForm.materia,
@@ -541,6 +650,8 @@ export default function PortalProfessores({
     } else {
       res = await createAulaLocal({
         ...aulaForm,
+        dia_semana: diasSelecionados[0],
+        dias_semana: diasSelecionados,
         disciplina: aulaForm.disciplina.trim().toUpperCase(),
         horario: aulaForm.horario.trim().toUpperCase()
       });
@@ -551,16 +662,30 @@ export default function PortalProfessores({
     if (res.success) {
       const periodoSalvo = aulaForm.periodo;
       const salaSalva = aulaForm.sala;
+      const diaSalvo = editingAulaId
+        ? aulaForm.dia_semana || diaListaFiltro
+        : diasSelecionados[0];
+      const diaInfo = getDiaSemanaAulaInfo(diaSalvo);
       setSalaListaFiltro(salaSalva);
+      setDiaListaFiltro(diaSalvo);
       setPeriodoListaFiltro(periodoSalvo);
       setFeedback({
         type: 'success',
         text: editingAulaId
           ? 'Aula atualizada no banco local (SQLite) com sucesso!'
-          : `Aula adicionada ao ${salaSalva === '2' ? '2º Ano' : '1º Ano'} (${periodoSalvo === 'tarde' ? 'Tarde' : 'Manhã'})!`
+          : diasSelecionados.length > 1
+            ? `Aula adicionada ao ${salaSalva === '2' ? '2º Ano' : '1º Ano'} em ${diasSelecionados.length} dias da semana (${periodoSalvo === 'tarde' ? 'Tarde' : 'Manhã'})!`
+            : `Aula adicionada ao ${salaSalva === '2' ? '2º Ano' : '1º Ano'} — ${diaInfo.label} (${periodoSalvo === 'tarde' ? 'Tarde' : 'Manhã'})!`
       });
-      await carregarAulas(false);
-      resetAulaForm(periodoSalvo, salaSalva);
+      const reloadRes = await fetchAulasLocal({ onlyActive: false });
+      const novaLista = reloadRes.success ? reloadRes.data : aulas;
+      if (reloadRes.success) {
+        setAulas(novaLista);
+        if (onAulasUpdated) {
+          onAulasUpdated(novaLista.filter((item) => item.ativo !== false));
+        }
+      }
+      resetAulaForm(periodoSalvo, salaSalva, diaSalvo, novaLista);
     } else {
       setFeedback({
         type: 'error',
@@ -570,10 +695,18 @@ export default function PortalProfessores({
   };
 
   const handleEditAula = (item) => {
+    const salaItem = item.sala === '2' ? '2' : '1';
+    const diaItem = item.dia_semana || 'segunda';
+    const periodoItem = item.periodo || 'manha';
     setEditingAulaId(item.id);
+    setSalaListaFiltro(salaItem);
+    setDiaListaFiltro(diaItem);
+    setPeriodoListaFiltro(periodoItem);
     setAulaForm({
-      sala: item.sala === '2' ? '2' : '1',
-      periodo: item.periodo || 'manha',
+      sala: salaItem,
+      dia_semana: diaItem,
+      dias_semana: [diaItem],
+      periodo: periodoItem,
       ordem: item.ordem || 1,
       materia: item.materia || 'portugues',
       disciplina: item.disciplina || '',
@@ -1009,9 +1142,14 @@ export default function PortalProfessores({
   // =========================================================================
   const ativosCount = lembretes.filter((l) => l.ativo).length;
   const aulasDaSala = aulas.filter((a) => (a.sala === '2' ? '2' : '1') === salaListaFiltro);
-  const aulasManhaCount = aulasDaSala.filter((a) => a.periodo === 'manha').length;
-  const aulasTardeCount = aulasDaSala.filter((a) => a.periodo === 'tarde').length;
-  const aulasFiltradas = aulasDaSala.filter((a) => a.periodo === periodoListaFiltro);
+  const aulasDoDia = aulasDaSala.filter((a) => (a.dia_semana || 'segunda') === diaListaFiltro);
+  const aulasManhaCount = aulasDoDia.filter((a) => a.periodo === 'manha').length;
+  const aulasTardeCount = aulasDoDia.filter((a) => a.periodo === 'tarde').length;
+  const aulasFiltradas = aulasDoDia.filter((a) => a.periodo === periodoListaFiltro);
+  const diaListaInfo = getDiaSemanaAulaInfo(diaListaFiltro);
+  const todosDiasSelecionados = DIAS_SEMANA_AULAS.every((d) =>
+    (aulaForm.dias_semana || []).includes(d.key)
+  );
   const materiaPreview = getMateriaInfo(aulaForm.materia || aulaForm.disciplina);
 
   return (
@@ -1380,6 +1518,47 @@ export default function PortalProfessores({
             </div>
 
             <div className="portal-field">
+              <div className="portal-field-label-row">
+                <label>
+                  <Calendar size={14} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                  {editingAulaId ? 'Dia da Semana *' : 'Dia(s) da Semana *'}
+                </label>
+                {!editingAulaId && (
+                  <button
+                    type="button"
+                    className="portal-link-btn portal-link-btn-sm"
+                    onClick={handleToggleTodosDiasForm}
+                  >
+                    {todosDiasSelecionados ? 'Usar só este dia' : 'Selecionar Seg a Sex'}
+                  </button>
+                )}
+              </div>
+              <div className="portal-dias-grid">
+                {DIAS_SEMANA_AULAS.map((dia) => {
+                  const isSelected = editingAulaId
+                    ? aulaForm.dia_semana === dia.key
+                    : (aulaForm.dias_semana || []).includes(dia.key);
+                  return (
+                    <button
+                      key={dia.key}
+                      type="button"
+                      title={dia.label}
+                      className={`portal-dia-btn ${isSelected ? 'active' : ''}`}
+                      onClick={() => handleToggleDiaAulaForm(dia.key)}
+                    >
+                      {dia.curto}
+                    </button>
+                  );
+                })}
+              </div>
+              {!editingAulaId && (
+                <span className="portal-field-hint">
+                  Você pode marcar um dia específico ou vários dias para lançar a mesma aula de uma vez.
+                </span>
+              )}
+            </div>
+
+            <div className="portal-field">
               <label>Período *</label>
               <div className="portal-periodo-toggle">
                 <button
@@ -1534,7 +1713,7 @@ export default function PortalProfessores({
           </div>
         </section>
 
-        {/* Lista de Aulas Cadastradas por Sala e Período */}
+        {/* Lista de Aulas Cadastradas por Sala, Dia da Semana e Período */}
         <section className="portal-card">
           <div className="portal-card-head" style={{ flexWrap: 'wrap' }}>
             <h2>Aulas — {salaListaFiltro === '2' ? '2º Ano' : '1º Ano'}</h2>
@@ -1554,6 +1733,25 @@ export default function PortalProfessores({
                 🏫 2º Ano
               </button>
             </div>
+          </div>
+
+          <div className="portal-dias-filter" role="tablist" aria-label="Filtrar aulas por dia da semana">
+            {DIAS_SEMANA_AULAS.map((dia) => {
+              const countDia = aulasDaSala.filter((a) => (a.dia_semana || 'segunda') === dia.key).length;
+              return (
+                <button
+                  key={dia.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={diaListaFiltro === dia.key}
+                  className={`portal-dia-tab ${diaListaFiltro === dia.key ? 'active' : ''}`}
+                  onClick={() => handleSelectDiaLista(dia.key)}
+                >
+                  <span>{dia.curto}</span>
+                  <span className="portal-dia-tab-count">{countDia}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="portal-periodo-filter" style={{ marginBottom: 14 }}>
@@ -1581,8 +1779,10 @@ export default function PortalProfessores({
           ) : aulasFiltradas.length === 0 ? (
             <div className="portal-empty-state">
               <BookOpen size={36} />
-              <p>Nenhuma aula cadastrada para o período da {periodoListaFiltro === 'tarde' ? 'Tarde' : 'Manhã'}.</p>
-              <span>Use o formulário ao lado para adicionar as aulas deste período.</span>
+              <p>
+                Nenhuma aula cadastrada para {diaListaInfo.label} ({periodoListaFiltro === 'tarde' ? 'Tarde' : 'Manhã'}).
+              </p>
+              <span>Use o formulário ao lado para adicionar as aulas deste dia e período.</span>
             </div>
           ) : (
             <div className="portal-list">

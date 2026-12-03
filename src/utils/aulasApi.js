@@ -4,7 +4,7 @@
  * e guarda cache em localStorage como resiliência caso o serviço reinicie.
  */
 
-const AULAS_CACHE_PREFIX = 'painel_aulas_sqlite_cache_v2_';
+const AULAS_CACHE_PREFIX = 'painel_aulas_sqlite_cache_v3_';
 
 const API_BASE =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_AULAS_API_URL) || '/api/aulas';
@@ -53,12 +53,20 @@ async function parseApiResponse(response) {
   return json || { success: true };
 }
 
-export async function fetchAulasLocal({ sala = null, periodo = null, onlyActive = true } = {}) {
+export async function fetchAulasLocal({
+  sala = null,
+  diaSemana = null,
+  periodo = null,
+  onlyActive = true
+} = {}) {
   try {
     const params = new URLSearchParams();
     params.set('onlyActive', onlyActive ? 'true' : 'false');
     if (sala === '1' || sala === '2') {
       params.set('sala', sala);
+    }
+    if (diaSemana) {
+      params.set('dia_semana', diaSemana);
     }
     if (periodo === 'manha' || periodo === 'tarde') {
       params.set('periodo', periodo);
@@ -70,7 +78,7 @@ export async function fetchAulasLocal({ sala = null, periodo = null, onlyActive 
     const payload = await parseApiResponse(res);
     const list = Array.isArray(payload.data) ? payload.data : [];
 
-    if (!periodo && onlyActive) {
+    if (!periodo && !diaSemana && onlyActive) {
       writeCachedAulas(sala, list);
     }
 
@@ -81,6 +89,7 @@ export async function fetchAulasLocal({ sala = null, periodo = null, onlyActive 
     const filtered = cached.filter((item) => {
       if (onlyActive && item.ativo === false) return false;
       if (sala && item.sala !== sala) return false;
+      if (diaSemana && (item.dia_semana || 'segunda') !== diaSemana) return false;
       if (periodo && item.periodo !== periodo) return false;
       return true;
     });
@@ -96,6 +105,8 @@ export async function fetchAulasLocal({ sala = null, periodo = null, onlyActive 
 
 export async function createAulaLocal({
   sala = '1',
+  dia_semana = 'segunda',
+  dias_semana = null,
   periodo = 'manha',
   ordem = 1,
   materia = 'portugues',
@@ -105,22 +116,32 @@ export async function createAulaLocal({
   ativo = true
 }) {
   try {
+    const payloadBody = {
+      sala: sala === '2' ? '2' : '1',
+      dia_semana,
+      periodo,
+      ordem: Number(ordem) || 1,
+      materia,
+      disciplina,
+      horario,
+      cor,
+      ativo: Boolean(ativo)
+    };
+    if (Array.isArray(dias_semana) && dias_semana.length > 0) {
+      payloadBody.dias_semana = dias_semana;
+    }
+
     const res = await fetch(API_BASE, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sala: sala === '2' ? '2' : '1',
-        periodo,
-        ordem: Number(ordem) || 1,
-        materia,
-        disciplina,
-        horario,
-        cor,
-        ativo: Boolean(ativo)
-      })
+      body: JSON.stringify(payloadBody)
     });
     const payload = await parseApiResponse(res);
-    return { success: true, data: payload.data };
+    return {
+      success: true,
+      data: payload.data,
+      items: Array.isArray(payload.items) ? payload.items : payload.data ? [payload.data] : []
+    };
   } catch (err) {
     console.error('[Aulas SQLite API] Erro ao criar aula:', err);
     return {

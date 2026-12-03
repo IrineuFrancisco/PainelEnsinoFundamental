@@ -859,3 +859,101 @@
   object-fit: contain;
   flex-shrink: 0;
 }
+
+/* Seletor de Dias da Semana (Segunda a Sexta) */
+.portal-field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.portal-link-btn-sm {
+  font-size: 0.78rem;
+  color: #0284C7;
+}
+
+.portal-field-hint {
+  font-size: 0.75rem;
+  color: #64748B;
+  font-weight: 600;
+}
+
+.portal-dias-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.portal-dia-btn {
+  padding: 9px 4px;
+  border-radius: 10px;
+  border: 1.5px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #334155;
+  font-weight: 800;
+  font-size: 0.84rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+
+.portal-dia-btn:hover {
+  border-color: #0284C7;
+  color: #0284C7;
+}
+
+.portal-dia-btn.active {
+  background: #0284C7;
+  border-color: #0284C7;
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
+}
+
+/* Abas de Dias da Semana na lista de aulas */
+.portal-dias-filter {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.portal-dia-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  border: 1.5px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #334155;
+  font-weight: 800;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.portal-dia-tab:hover {
+  border-color: #0284C7;
+  color: #0284C7;
+}
+
+.portal-dia-tab.active {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+
+.portal-dia-tab-count {
+  font-size: 0.7rem;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  color: inherit;
+}
+
+.portal-dia-tab.active .portal-dia-tab-count {
+  background: rgba(255, 255, 255, 0.2);
+}
