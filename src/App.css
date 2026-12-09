@@ -247,6 +247,34 @@
   letter-spacing: 0.5px;
 }
 
+/* Ajuste automático quando há 4 ou 5 aulas no período (compatível com Android TV) */
+.aulas-stack.compact {
+  gap: 0;
+}
+
+.aulas-stack.compact .aula-card {
+  border-radius: 18px;
+  padding: 8px 14px;
+}
+
+.aulas-stack.compact .aula-card + .aula-card {
+  margin-top: 10px;
+}
+
+.aulas-stack.compact .aula-icon-wrapper {
+  margin-bottom: 4px;
+  min-height: 36px;
+}
+
+.aulas-stack.compact .aula-icon-img {
+  height: 38px;
+}
+
+.aulas-stack.compact .aula-card-text {
+  font-size: 1.02rem;
+  line-height: 1.15;
+}
+
 /* Column 2: Cardapio Single Large Card */
 .cardapio-card-large {
   background-color: var(--card-blue);

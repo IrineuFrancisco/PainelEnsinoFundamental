@@ -717,7 +717,7 @@ export default function App() {
             <h2 className="section-title">
               {`${isTarde ? 'AULAS DA TARDE' : 'AULAS DA MANHÃ'} — ${salaAtual === '2' ? '2º ANO' : '1º ANO'}:`}
             </h2>
-            <div className="aulas-stack">
+            <div className={`aulas-stack ${aulasExibidas.length >= 4 ? 'compact' : ''}`}>
               {aulasExibidas.map((aula, idx) => {
                 const matInfo = getMateriaInfo(aula.materia || aula.disciplina);
                 const bgColor = getCorCardHex(aula.cor || matInfo.corPadrao);

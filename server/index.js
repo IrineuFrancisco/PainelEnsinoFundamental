@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import initSqlJs from 'sql.js';
+import { HORARIO_OFICIAL_2026_FUND1, SEED_VERSION_2026_FUND1 } from './horarioOficial2026.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -160,35 +161,30 @@ async function initDatabase() {
       ON aulas_periodo (sala, dia_semana, periodo, ativo, ordem, id);
   `);
 
-  // Seed inicial somente quando o banco é criado pela primeira vez
-  if (!dbExisted) {
-    const countRow = queryOne('SELECT COUNT(*) AS total FROM aulas_periodo');
-    if (!countRow || Number(countRow.total) === 0) {
-      const defaults = [
-        ['1', 'manha', 1, 'portugues', 'PORTUGUÊS', '7:00 ÀS 7:50', 'pink'],
-        ['1', 'manha', 2, 'ciencias', 'CIÊNCIAS', '8:10 ÀS 9:00', 'green'],
-        ['1', 'manha', 3, 'matematica', 'MATEMÁTICA', '9:00 ÀS 9:50', 'yellow'],
-        ['1', 'tarde', 1, 'portugues', 'PORTUGUÊS', '13:00 ÀS 13:50', 'pink'],
-        ['1', 'tarde', 2, 'ciencias', 'CIÊNCIAS', '14:20 ÀS 15:10', 'green'],
-        ['1', 'tarde', 3, 'matematica', 'MATEMÁTICA', '15:10 ÀS 16:00', 'yellow'],
-        ['2', 'manha', 1, 'matematica', 'MATEMÁTICA', '7:00 ÀS 7:50', 'yellow'],
-        ['2', 'manha', 2, 'portugues', 'PORTUGUÊS', '8:10 ÀS 9:00', 'pink'],
-        ['2', 'manha', 3, 'historia', 'HISTÓRIA', '9:00 ÀS 9:50', 'orange'],
-        ['2', 'tarde', 1, 'geografia', 'GEOGRAFIA', '13:00 ÀS 13:50', 'blue'],
-        ['2', 'tarde', 2, 'artes', 'ARTES', '14:20 ÀS 15:10', 'purple'],
-        ['2', 'tarde', 3, 'ciencias', 'CIÊNCIAS', '15:10 ÀS 16:00', 'green']
-      ];
-      for (const dia of VALID_DIAS_SEMANA) {
-        for (const [sala, periodo, ordem, materia, disciplina, horario, cor] of defaults) {
-          db.run(
-            `INSERT INTO aulas_periodo (sala, dia_semana, periodo, ordem, materia, disciplina, horario, cor, ativo)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-            [sala, dia, periodo, ordem, materia, disciplina, horario, cor]
-          );
-        }
-      }
+  db.run(`
+    CREATE TABLE IF NOT EXISTS app_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+  `);
+
+  // Aplica a carga oficial do Horário 2026 (1º e 2º Ano) uma única vez
+  const metaRow = queryOne("SELECT value FROM app_meta WHERE key = 'seed_version'");
+  if (!metaRow || metaRow.value !== SEED_VERSION_2026_FUND1) {
+    db.run('DELETE FROM aulas_periodo');
+    for (const [sala, dia, periodo, ordem, materia, disciplina, horario, cor] of HORARIO_OFICIAL_2026_FUND1) {
+      db.run(
+        `INSERT INTO aulas_periodo (sala, dia_semana, periodo, ordem, materia, disciplina, horario, cor, ativo)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        [sala, dia, periodo, ordem, materia, disciplina, horario, cor]
+      );
     }
+    db.run(
+      `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('seed_version', ?)`,
+      [SEED_VERSION_2026_FUND1]
+    );
     persistDatabase();
+    console.log(`[SQLite API] Horário oficial 2026 (1º e 2º Ano) aplicado (${HORARIO_OFICIAL_2026_FUND1.length} aulas).`);
   }
 }
 
